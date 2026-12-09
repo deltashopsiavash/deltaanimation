@@ -14,6 +14,8 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends espeak-ng
       - run: for f in install.sh install-dedicated.sh update.sh server/*.sh; do bash -n "$f" || exit 1; done
       - run: python3 -m py_compile server/studio.py server/dedicated-smoke.py && python3 server/studio.py --self-test
+      - name: Concurrent request queue regression
+        run: python3 server/test_queue.py
       - name: Authenticated HTTP and WAV smoke test
         run: |
           export DELTA_TOKEN=ci-only-ephemeral-test-token-1234567890 DELTA_PORT=18765
