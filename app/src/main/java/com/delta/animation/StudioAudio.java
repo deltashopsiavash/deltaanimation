@@ -27,7 +27,7 @@ final class StudioAudio {
  }
  static short[] mix(Scene s,short[] speech){
   int size=s.seconds*RATE;short[] out=new short[size];s.mouth=new float[s.seconds*30];Random rng=new Random(31);
-  String fx=s.sound.equals("auto")?(s.weather.equals("rain")?"rain":s.move.equals("walk")||s.move.equals("run")?"steps":s.env.equals("beach")?"waves":s.weather.equals("fire")?"fire":"none"):s.sound;
+  String fx=s.sound.equals("auto")?(s.weather.equals("rain")?"rain":s.move.equals("walk")||s.move.equals("run")?"steps":(s.env.equals("beach")||s.env.equals("ocean")||s.env.equals("underwater")||s.move.equals("row"))?"waves":s.weather.equals("fire")?"fire":"none"):s.sound;
   double low=0;
   for(int i=0;i<size;i++){double t=i/(double)RATE,noise=rng.nextDouble()*2-1;low=.94*low+.06*noise;double effect=0;
    switch(fx){case "rain":effect=noise*950+low*1800;break;case "waves":effect=low*6500*(.4+.6*Math.pow(Math.sin(t*.9),2));break;case "wind":effect=low*4500*(.5+.5*Math.sin(t*1.7));break;case "fire":effect=low*2200+(rng.nextInt(160)==0?noise*5000:0);break;case "steps":double phase=t%(s.move.equals("run")?.30:.48);effect=Math.exp(-phase*34)*(Math.sin(t*2*Math.PI*95)*1800+noise*1600);break;case "music":double fade=Math.min(1,Math.min(t*2,(s.seconds-t)*2));effect=fade*(Math.sin(t*2*Math.PI*220)+.45*Math.sin(t*2*Math.PI*330)+.25*Math.sin(t*2*Math.PI*440))*380;break;default:break;}
