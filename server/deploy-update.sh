@@ -10,6 +10,7 @@ for cmd in python3 espeak-ng ffmpeg curl systemctl; do command -v "$cmd" >/dev/n
 echo "Checking incoming server code..."
 python3 -m py_compile server/studio.py server/smoke.py server/dedicated-smoke.py
 python3 server/studio.py --self-test
+python3 server/test_jobs.py
 BACKUP="$(mktemp -d "$APP/.update.XXXXXXXX")"
 cp -a "$APP/studio.py" "$APP/dashboard.html" "$BACKUP/"
 if [[ -f "$APP/DEPLOYED_COMMIT" ]]; then cp -a "$APP/DEPLOYED_COMMIT" "$BACKUP/"; fi
