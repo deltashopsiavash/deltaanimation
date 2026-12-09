@@ -7,7 +7,7 @@ umask 027
 [[ $ID == ubuntu && $VERSION_ID == 24.04 ]] || { echo "Ubuntu 24.04 required"; exit 1; }
 cd "$(dirname "$0")"
 mem=$(awk '/^MemAvailable:/{print $2}' /proc/meminfo)
-if (( mem < 4500000 )); then echo "Dedicated AI installation needs at least ~4.3 GiB available memory"; exit 1; fi
+if [[ ! -f /etc/delta-animation/studio.env ]] && (( mem < 4500000 )); then echo "Dedicated AI installation needs at least ~4.3 GiB available memory"; exit 1; fi
 if (( $(nproc) < 4 )); then echo "Dedicated profile requires at least four logical CPUs"; exit 1; fi
 if (( $(df -Pk / | awk 'NR==2 {print $4}') < 15000000 )); then echo "Not enough disk space"; exit 1; fi
 DOMAIN=""
@@ -15,8 +15,12 @@ if [[ $# -gt 0 ]]; then DOMAIN="$1"; elif [[ -t 0 ]]; then
   read -r -p "HTTPS hostname (DNS points here), or Enter for local-only: " DOMAIN
 fi
 MODEL=qwen3:4b-instruct
+if [[ -f /etc/delta-animation/studio.env ]] && grep -qx "DELTA_AI=1" /etc/delta-animation/studio.env; then
+  saved_model=$(sed -n 's/^DELTA_MODEL=//p' /etc/delta-animation/studio.env)
+  if [[ -n "$saved_model" ]]; then MODEL="$saved_model"; fi
+fi
 echo "Installing Delta Studio base services..."
-bash install.sh "$DOMAIN"
+bash server/install-base.sh "$DOMAIN"
 export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=l
 apt-get install -y --no-install-recommends zstd curl ca-certificates
 if ! command -v ollama >/dev/null; then
@@ -42,8 +46,12 @@ systemctl enable ollama.service
 systemctl restart ollama.service
 for n in {1..30}; do curl -fsS --max-time 2 http://127.0.0.1:11434/api/tags >/dev/null && break; sleep 1; done
 curl -fsS --max-time 5 http://127.0.0.1:11434/api/tags >/dev/null
-echo "Downloading local model: $MODEL"
-OLLAMA_HOST=127.0.0.1:11434 ollama pull "$MODEL"
+if OLLAMA_HOST=127.0.0.1:11434 ollama show "$MODEL" >/dev/null 2>&1; then
+  echo "Reusing existing model: $MODEL"
+else
+  echo "Downloading local model: $MODEL"
+  OLLAMA_HOST=127.0.0.1:11434 ollama pull "$MODEL"
+fi
 # Change API settings only after successful model installation.
 python3 - "$MODEL" <<'PY'
 import os,sys
@@ -61,6 +69,7 @@ systemctl restart delta-animation
 for n in {1..15}; do curl -fsS --max-time 2 http://127.0.0.1:18765/health >/dev/null && break; sleep 1; done
 echo "Testing AI storyboard and voice on this machine..."
 python3 server/dedicated-smoke.py
+git rev-parse HEAD > /opt/delta-animation/DEPLOYED_COMMIT
 echo "Delta dedicated setup finished."
 echo "Read the private token locally (never send it in chat):"
 echo "sed -n 's/^DELTA_TOKEN=//p' /etc/delta-animation/studio.env"
