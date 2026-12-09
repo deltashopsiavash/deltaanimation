@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends espeak-ng
-      - run: for f in install.sh install-dedicated.sh update.sh server/enable-ai.sh; do bash -n "$f" || exit 1; done
+      - run: for f in install.sh install-dedicated.sh update.sh server/*.sh; do bash -n "$f" || exit 1; done
       - run: python3 -m py_compile server/studio.py server/dedicated-smoke.py && python3 server/studio.py --self-test
       - name: Authenticated HTTP and WAV smoke test
         run: |
