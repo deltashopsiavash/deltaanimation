@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Delta Studio lightweight, authenticated local backend."""
-import base64, hmac, http.server, json, os, re, shutil, subprocess, threading, urllib.request, urllib.error, sys, time
+import io, wave, base64, hmac, http.server, json, os, re, shutil, subprocess, threading, urllib.request, urllib.error, sys, time
 from pathlib import Path
 KEY=os.environ.get("DELTA_TOKEN","")
 MODEL=os.environ.get("DELTA_MODEL","qwen2.5:1.5b")
@@ -52,10 +52,18 @@ def ollama(story):
 def speak(text,voice,mood):
     if not shutil.which("espeak-ng"): raise RuntimeError("Speech engine unavailable")
     variant="fa+f3" if voice=="female" else "fa+m3"
+    if not isinstance(mood,str): mood="normal"
     speed,pitch={"normal":(145,50),"sad":(120,36),"angry":(170,62),"excited":(165,68)}.get(mood,(145,50))
     p=subprocess.run(["espeak-ng","-v",variant,"-s",str(speed),"-p",str(pitch),"--stdout","--stdin"],input=text.encode(),stdout=subprocess.PIPE,stderr=subprocess.PIPE,timeout=20,check=True)
     if not p.stdout.startswith(b"RIFF") or len(p.stdout)<44: raise RuntimeError("Invalid speech output")
-    return p.stdout
+    # eSpeak streaming WAV may contain placeholder lengths; write a proper RIFF file.
+    with wave.open(io.BytesIO(p.stdout),"rb") as src:
+        params=src.getparams(); pcm=src.readframes(src.getnframes())
+    out=io.BytesIO()
+    with wave.open(out,"wb") as dst:
+        dst.setparams(params);dst.writeframes(pcm)
+    if len(out.getvalue())>16000000:raise RuntimeError("Audio too large")
+    return out.getvalue()
 def stats():
     mem={}
     try:
