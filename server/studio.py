@@ -11,6 +11,8 @@ PORT=int(os.environ.get("DELTA_PORT","18765"))
 LOCK=threading.BoundedSemaphore(1)
 ROOT=Path(__file__).resolve().parent
 LIMIT=32768
+VOICE_DIR=Path("/opt/delta-animation/voices")
+VOICE_READY=VOICE_DIR/"ready"
 ENV=["room","lab","city","beach","forest","mars","desert"]
 MOVE=["talk","idle","walk","run","jump","sit","point","fall"]
 MOOD=["happy","sad","scared","angry"]
@@ -70,7 +72,29 @@ def ollama(story):
         print("OLLAMA_HTTP_ERROR",exc.code,detail,file=sys.stderr,flush=True)
         raise RuntimeError("Ollama HTTP "+str(exc.code)) from exc
     return parse_storyboard(raw)
+def neural_speak(text,voice,mood):
+    name="mana" if voice=="female" else "amir"
+    scale={"normal":1.0,"sad":1.2,"angry":0.92,"excited":0.85}.get(mood,1.0) if isinstance(mood,str) else 1.0
+    program="""import sys,io,wave
+try:
+    from piper import PiperVoice,SynthesisConfig
+except ImportError:
+    from piper_tts import PiperVoice,SynthesisConfig
+v=PiperVoice.load(sys.argv[1])
+buf=io.BytesIO()
+with wave.open(buf,'wb') as w:
+    v.synthesize_wav(sys.stdin.read(),w,syn_config=SynthesisConfig(length_scale=float(sys.argv[2])))
+sys.stdout.buffer.write(buf.getvalue())
+"""
+    p=subprocess.run([str(VOICE_DIR/"venv/bin/python"),"-c",program,str(VOICE_DIR/("fa_IR-"+name+"-medium.onnx")),str(scale)],input=text.encode(),stdout=subprocess.PIPE,stderr=subprocess.PIPE,timeout=80,check=True,env={**os.environ,"OMP_NUM_THREADS":"2","OPENBLAS_NUM_THREADS":"1","MKL_NUM_THREADS":"1"})
+    with wave.open(io.BytesIO(p.stdout),"rb") as src:
+        if src.getnframes()<1 or src.getsampwidth()!=2:raise RuntimeError("Invalid neural speech")
+    if len(p.stdout)>16000000:raise RuntimeError("Audio too large")
+    return p.stdout
 def speak(text,voice,mood):
+    if VOICE_READY.is_file():return neural_speak(text,voice,mood)
+    return basic_speak(text,voice,mood)
+def basic_speak(text,voice,mood):
     if not shutil.which("espeak-ng"): raise RuntimeError("Speech engine unavailable")
     variant="fa+f3" if voice=="female" else "fa+m3"
     if not isinstance(mood,str): mood="normal"
@@ -92,7 +116,7 @@ def stats():
             if line.startswith(("MemTotal:","MemAvailable:")): k,v=line.split(":",1);mem[k]=int(v.split()[0])//1024
     except OSError: pass
     disk=shutil.disk_usage("/")
-    return dict(status="ok",version="0.2.0",ai_enabled=USE_AI,model=MODEL if USE_AI else None,voice_engine="espeak-ng" if shutil.which("espeak-ng") else None,ffmpeg=bool(shutil.which("ffmpeg")),ram_mb=mem,cpu=os.cpu_count(),disk_free_gb=round(disk.free/1024**3,1),load=round(os.getloadavg()[0],2))
+    return dict(status="ok",version="0.3.0",ai_enabled=USE_AI,model=MODEL if USE_AI else None,voice_engine="piper (Amir / Mana)" if VOICE_READY.is_file() else ("espeak-ng" if shutil.which("espeak-ng") else None),ffmpeg=bool(shutil.which("ffmpeg")),ram_mb=mem,cpu=os.cpu_count(),disk_free_gb=round(disk.free/1024**3,1),load=round(os.getloadavg()[0],2))
 class Handler(http.server.BaseHTTPRequestHandler):
     server_version="DeltaStudio"
     sys_version=""
@@ -158,13 +182,20 @@ class Server(http.server.ThreadingHTTPServer):
         try:super().process_request_thread(request,address)
         finally:self.slots.release()
 if __name__=="__main__":
+    if "--neural-test" in sys.argv:
+        for gender in ("male","female"):
+            data=neural_speak("سلام، به استودیو دلتا خوش آمدید.",gender,"normal")
+            with wave.open(io.BytesIO(data),"rb") as wav:
+                assert wav.getnframes()>0
+            print("NEURAL_VOICE_OK",gender)
+        sys.exit(0)
     if "--self-test" in sys.argv:
         a=rules("کنار ساحل می‌دود. در خیابان بارانی راه می‌رود")
         assert len(a)==2 and a[0]["env"]=="beach" and a[0]["move"]=="run" and a[1]["weather"]=="rain"
         assert validate({"text":"سلام","seconds":999})["seconds"]==30
         assert parse_storyboard({"done":True,"response":json.dumps({"scenes":[{"text":"سلام","env":"city","move":"walk"}]})})[0]["env"]=="city"
         assert storyboard_schema()["properties"]["scenes"]["items"]["properties"]["move"]["enum"]==MOVE
-        assert speak("سلام","female","normal").startswith(b"RIFF")
+        assert basic_speak("سلام","female","normal").startswith(b"RIFF")
         print("Planner and WAV smoke tests OK");sys.exit(0)
     if len(KEY)<32:sys.exit("Set DELTA_TOKEN to a strong random secret")
     Server(("127.0.0.1",PORT),Handler).serve_forever()
