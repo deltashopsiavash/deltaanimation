@@ -24,8 +24,12 @@ PROPS=["boat","oar","scuba","shark","pirate_ship","car","traffic","trees","chair
 CAST=["none","girl","man","woman","child","zombie","pirate","police","soldier","monster"]
 HAIR=["round","short","spiky","bald","long","bob","ponytail","braid","curly","bun","side","mohawk","wavy","afro","fade","bangs"]
 COLORS=["brown","black","blonde","red","green","blue","white","purple","pink"]
-def has(t,*words): return any(w in t for w in words)
+def has(t,*words):
+    # Short nouns must be whole words: میزنه is not a table or a woman.
+    exact={"میز","زن","مرد","سگ","سنگ","مه","گل","در","شب","برف","شهر"}
+    return any(bool(re.search(r"(?<!\w)"+re.escape(w)+r"(?!\w)",t)) if w in exact else w in t for w in words)
 def base_scene(t):
+    original=t;t=t.replace("ي","ی").replace("ك","ک").replace("\u200c","")
     env="room"; move="idle"; mood="happy"; weather="none"
     for k,words in [("underwater",("زیر آب","داخل آب","درون آب","غواص","کپسول غواصی")),("ocean",("قایق","پارو","دزدان دریایی","وسط دریا","روی آب","کشتی")),("beach",("ساحل",)),("battlefield",("میدان جنگ","نبرد زمینی","جنگ است","جنگ هست")),("mars",("مریخ","فضا")),("forest",("جنگل",)),("car_interior",("داخل ماشین","داخل خودرو")),("city",("شهر","خیابان")),("road",("جاده",)),("school",("مدرسه","کلاس")),("hospital",("بیمارستان",)),("mountain",("کوه",)),("park",("پارک",)),("lab",("آزمایشگاه","استودیو")),("desert",("بیابان","غرب وحشی")),("beach",("دریا",))]:
         if has(t,*words): env=k; break
@@ -39,13 +43,34 @@ def base_scene(t):
     for k,words in [("boat",("قایق",)),("oar",("پارو",)),("scuba",("غواص","کپسول")),("shark",("کوسه",)),("pirate_ship",("دزد دریایی","دزدان دریایی","کشتی")),("traffic",("پر از ماشین","ماشین زیاد","خیابان شلوغ","ترافیک")),("car",("ماشین","خودرو")),("trees",("درخت","جنگل")),("chair",("صندلی",)),("phone",("گوشی","موبایل","تلفن")),("table",("میز",)),("lamp",("چراغ",)),("tank",("تانک",)),("smoke",("دود",)),("rocks",("سنگ",)),("fish",("ماهی",)),("door",("در را","درب")),("computer",("کامپیوتر","رایانه")),("bed",("تخت",)),("book",("کتاب",)),("dog",("سگ",)),("cat",("گربه",)),("sword",("شمشیر",)),("shield",("سپر",)),("bike",("دوچرخه",)),("bus",("اتوبوس",)),("flower",("گل رز","دسته گل")),("bag",("کیف",)),("umbrella",("چتر",))]:
         if has(t,*words): props.append(k)
     cast="none"
-    for k,words in [("zombie",("زامبی",)),("pirate",("دزد دریایی","دزدان دریایی")),("girl",("دختر",)),("police",("پلیس",)),("soldier",("سرباز",)),("monster",("هیولا",)),("child",("کودک","بچه")),("woman",("خانم","زن","خبرنگار")),("man",("مرد","دوستش","دو نفر"))]:
+    for k,words in [("zombie",("زامبی",)),("pirate",("دزد دریایی","دزدان دریایی")),("girl",("با دختر","با یک دختر","با یه دختر","همراه دختر","دختری همراه")),("police",("پلیس",)),("soldier",("سرباز",)),("monster",("هیولا",)),("child",("کودک","بچه")),("woman",("خانم","با زن","با یک زن","خبرنگار")),("man",("مرد","دوستش","دو نفر"))]:
         if has(t,*words): cast=k;break
+    if move in ("enter_car","exit_car","drive") and env=="room":env="road"
+    if move=="row":props=list(dict.fromkeys(props+["boat","oar"]))
     hair="blonde" if has(t,"طلایی","بلوند","موطلایی") else "black" if has(t,"مشکی") else "brown"
     style="long" if has(t,"موهای بلند","موی بلند","مو بلند") or cast in ("girl","woman") else "short"
-    return dict(text=t,env=env,move=move,mood=mood,weather=weather,camera="tracking" if move in ("run","drive","swim","dive","row") else "fixed",seconds=max(4,min(20,3+len(t.split())//2)),second=cast!="none",cast=cast,cast_count=3 if cast=="zombie" else 2 if cast=="pirate" else 1,cast_hair=hair,cast_style=style,cast_eyes="blue" if has(t,"چشم آبی","چشمش آبی","چشم‌هاش آبی") else "brown",cast_heels=has(t,"پاشنه","پاشته"),props=props,night=has(t,"شب","تاریک"),captions=False)
+    return dict(text=original,env=env,move=move,mood=mood,weather=weather,camera="tracking" if move in ("run","drive","swim","dive","row") else "fixed",seconds=max(4,min(20,3+len(t.split())//2)),second=cast!="none",cast=cast,cast_count=3 if cast=="zombie" else 2 if cast=="pirate" else 1,cast_hair=hair,cast_style=style,cast_eyes="blue" if has(t,"چشم آبی","چشمش آبی","چشمهاش آبی") else "brown",cast_heels=has(t,"پاشنه","پاشته"),props=props,custom=[],night=has(t,"شب","تاریک"),captions=False)
 def rules(story):
     return [base_scene(t.strip()[:500]) for t in re.split(r"[\n.!؟?؛]+",story) if t.strip()][:20] or [base_scene(story[:500])]
+def custom_assets(value):
+    out=[]
+    if not isinstance(value,list):return out
+    for a in value[:3]:
+        if not isinstance(a,dict):continue
+        name=a.get("name")
+        if not isinstance(name,str) or not name.strip():continue
+        def bounded(v,lo,hi,default):
+            return max(lo,min(hi,v)) if type(v) is int else default
+        shapes=[]
+        raw=a.get("shapes")
+        if not isinstance(raw,list):continue
+        for p in raw[:10]:
+            if not isinstance(p,dict) or p.get("kind") not in ("rect","ellipse","triangle","line"):continue
+            color=p.get("color")
+            if not isinstance(color,str) or not re.fullmatch(r"#[0-9a-fA-F]{6}",color):continue
+            shapes.append(dict(kind=p["kind"],color=color,x=bounded(p.get("x"),0,100,10),y=bounded(p.get("y"),0,100,10),w=bounded(p.get("w"),1,100,35),h=bounded(p.get("h"),1,100,35)))
+        if shapes:out.append(dict(name=name[:40],x=bounded(a.get("x"),0,100,50),y=bounded(a.get("y"),0,100,65),size=bounded(a.get("size"),10,65,25),shapes=shapes))
+    return out
 def validate(s):
     if not isinstance(s,dict) or not isinstance(s.get("text"),str) or not s["text"].strip(): raise ValueError("Invalid scene")
     out=base_scene(s["text"].strip()[:500])
@@ -56,6 +81,7 @@ def validate(s):
         if type(s.get(key)) is bool: out[key]=s[key]
     if isinstance(s.get("props"),list):out["props"]=list(dict.fromkeys(out["props"]+[p for p in s["props"] if isinstance(p,str) and p in PROPS]))[:12]
     if type(s.get("cast_count")) is int:out["cast_count"]=max(1,min(4,s["cast_count"]))
+    out["custom"]=custom_assets(s.get("custom"))
     out["second"]=out["cast"]!="none" or out["second"]
     return out
 def storyboard_schema():
@@ -63,6 +89,10 @@ def storyboard_schema():
     for name,values in (("env",ENV),("move",MOVE),("mood",MOOD),("weather",WEATHER),("camera",CAMERA)):
         fields[name]={"type":"string","enum":values}
     fields.update({"props":{"type":"array","maxItems":10,"items":{"type":"string","enum":PROPS}},"cast":{"type":"string","enum":CAST},"cast_count":{"type":"integer","minimum":1,"maximum":4},"cast_hair":{"type":"string","enum":COLORS},"cast_style":{"type":"string","enum":HAIR},"cast_eyes":{"type":"string","enum":COLORS},"cast_heels":{"type":"boolean"}})
+    number={"type":"integer","minimum":0,"maximum":100}
+    shape={"type":"object","properties":{"kind":{"type":"string","enum":["rect","ellipse","triangle","line"]},"color":{"type":"string"},"x":number,"y":number,"w":number,"h":number},"required":["kind","color","x","y","w","h"],"additionalProperties":False}
+    asset={"type":"object","properties":{"name":{"type":"string"},"x":number,"y":number,"size":number,"shapes":{"type":"array","maxItems":10,"items":shape}},"required":["name","x","y","size","shapes"],"additionalProperties":False}
+    fields["custom"]={"type":"array","maxItems":3,"items":asset}
     return {"type":"object","properties":{"scenes":{"type":"array","minItems":1,"maxItems":8,"items":{"type":"object","properties":fields,"required":list(fields),"additionalProperties":False}}},"required":["scenes"],"additionalProperties":False}
 def parse_storyboard(raw):
     if not isinstance(raw,dict) or not raw.get("done"):raise ValueError("incomplete Ollama response")
@@ -73,7 +103,7 @@ def parse_storyboard(raw):
     return [validate(s) for s in arr]
 def ollama(story):
     prompt=("Split the Persian story into 1 to 4 distinct visual scenes, one for a single action. Preserve explicit objects, actor actions, appearance and setting. Write text in Persian; do not invent weather, people or actions. "
-            "Use props and cast fields to represent objects and secondary characters; the main character is fixed by the app. Choose supported enum values only. "
+            "Use props and cast fields to represent objects and secondary characters; the main character is fixed by the app. Choose supported enum values only. Optional custom assets: for explicit objects absent from props, draw up to 3 simple vector assets, 2-6 shapes each with #RRGGBB and normalized 0-100 coordinates. No text labels or code. Do not invent objects. "
             "Return only the JSON storyboard. Story:\n"+story)
     payload=json.dumps(dict(model=MODEL,prompt=prompt,format=storyboard_schema(),stream=False,keep_alive=0,options=dict(num_ctx=4096,num_predict=1600,temperature=0,num_thread=AI_THREADS))).encode()
     req=urllib.request.Request("http://127.0.0.1:11434/api/generate",data=payload,headers={"Content-Type":"application/json"})
@@ -98,6 +128,8 @@ def ollama(story):
         p["props"]=list(dict.fromkeys(explicit["props"]+p["props"]))[:12]
         if explicit["cast"]!="none":
             for k in ("cast","cast_count","cast_hair","cast_style","cast_eyes","cast_heels","second"):p[k]=explicit[k]
+    for p in planned:
+        if p["move"] in ("enter_car","exit_car","drive") and p["env"]=="room":p["env"]="road"
     return planned
 def neural_speak(text,voice,mood):
     name="mana" if voice in ("female","female_soft","female_fast") else "amir"
@@ -237,8 +269,10 @@ if __name__=="__main__":
         assert validate({"text":"سلام","seconds":999})["seconds"]==30
         assert parse_storyboard({"done":True,"response":json.dumps({"scenes":[{"text":"سلام","env":"city","move":"walk"}]})})[0]["env"]=="city"
         assert storyboard_schema()["properties"]["scenes"]["items"]["properties"]["move"]["enum"]==MOVE
-        for text,env,move,prop,cast in [("داخل آب با کپسول غواصی با کوسه میجنگه","underwater","fight","shark","none"),("در خیابان پر از ماشین از دست زامبی فرار میکنه","city","run","traffic","zombie"),("روی قایق پارو میزنه","ocean","row","boat","none"),("با دختر موهای بلند طلایی چشمش آبی سوار ماشین میشه","room","enter_car","car","girl")]:
+        for text,env,move,prop,cast in [("داخل آب با کپسول غواصی با کوسه میجنگه","underwater","fight","shark","none"),("در خیابان پر از ماشین از دست زامبی فرار میکنه","city","run","traffic","zombie"),("روی قایق پارو میزنه","ocean","row","boat","none"),("با دختر موهای بلند طلایی چشمش آبی سوار ماشین میشه","road","enter_car","car","girl")]:
             x=base_scene(text);assert (x["env"],x["move"],x["cast"])==(env,move,cast) and prop in x["props"] and not x["captions"],x
+        assert len(custom_assets([{"name":"rocket","shapes":[{"kind":"ellipse","color":"#ffffff","x":20,"y":10,"w":50,"h":80}]}]))==1
+        assert not custom_assets([{"name":"bad","shapes":[{"kind":"script","color":"#ffffff"}]}])
         assert basic_speak("سلام","female","normal").startswith(b"RIFF")
         print("Planner and WAV smoke tests OK");sys.exit(0)
     if len(KEY)<32:sys.exit("Set DELTA_TOKEN to a strong random secret")
