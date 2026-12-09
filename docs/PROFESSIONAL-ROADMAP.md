@@ -1,0 +1,22 @@
+# Delta Animation Studio — Professional roadmap (approved design)
+Status: specification only; v0.1 renderer exists and was reported to run on the user's phone. Nothing below is marked implemented merely because it appears here.
+
+## Product
+Persian RTL Android app, original dark navy/teal design matching the reference mockups shared in chat. One app for story, character, environment, motion, audio, captions, editing and MP4 export. No watermark or ads. Preserve com.delta.animation and existing renderer while improving it incrementally. Never place service credentials in the public repository or APK.
+
+## UX
+Home: large New Animation card, six module cards (character, environment, motion, voice, captions, editing), bottom Home/Projects/Library/Settings tabs. Character builder: live preview, hair style/color, skin, clothing, accessories, expressions, body styles, saved character presets and stable IDs. Environment: actual renderer thumbnails, day/night, weather, foreground/midground/background, props. Motion library: animated previews, speed, direction, looping. New project: story, title, duration, aspect ratio, resolution, narration, captions; editable storyboard. Editor: scene reorder, timing, dialogue, camera, transitions, audio tracks, preview/export. Projects: multiple local drafts, duplicate, rename, delete with confirmation. Settings: output defaults, optional AI endpoint, voice provider and connection status.
+
+## Architecture
+Android UI: Kotlin/Jetpack Compose migration or equivalent native UI with matching design; retain and test the Java Canvas/EGL/H.264 renderer during migration. Project model: versioned JSON/Room, persistent character/scene IDs, per-scene actions/camera/dialogue and asset references. Shared scene clock for preview/export. Audio: Android TTS or recorded audio as local fallback, optional backend TTS, PCM mixing and AAC/MP4 output (Media3 or MediaCodec/MediaMuxer). Use licensed/original sound effects. Generate caption timings from speech boundaries when available, otherwise label approximate timing. Lip sync: audio amplitude/phoneme timing, clearly label approximate vs phoneme-based. AI: optional authenticated HTTPS backend with a structured schema, validate all output, bound durations and supported actions; local rule-based fallback clearly labeled. Evaluate Ollama on a suitably provisioned host or an external model API. Persian TTS candidates include Azure Farid/Dilara; emotional styles are not guaranteed and must be tested separately. Do not silently substitute English voice. Keep secrets server-side. No new paid service without user approval.
+
+## Milestones
+- v1.0: dashboard and six module screens, library, multi-project save, actual preview thumbnails, improved rig and scenes, storyboard/edit controls; reliable silent or user-supplied audio export if supported.
+- v1.5: speech tracks, male/female where supported, original/authorized SFX, recording/import, volume mixing, audio in MP4, timing-driven captions, approximate mouth movement, cinematic transitions and cancellation.
+- v2.0: optional AI story planner, consistent character identities, dialogue/camera/scene planning with validation, richer environments/props/motions, evaluate natural expressive Persian speech and phoneme synchronization; end-to-end multi-minute export.
+
+## Acceptance gates
+Every visible action must work or be clearly unavailable with a reason; no fake output. CI assembleDebug and lintDebug pass; publish a versioned test APK and retain a consistent signing strategy (no private signing material committed). Real-device tests: launch, RTL layout, back navigation, project persistence across restart, multi-scene preview, character consistency, 720p/1080p MP4 playable in gallery; when audio ships, validate nonempty AAC track, dialogue/caption sync and audio/video duration, cancellation and errors. Test 9:16 first, then 16:9/1:1 and 24/30/60 FPS only on supported encoders. Do not claim successful device tests until observed. No guaranteed parity with unseen proprietary source/assets. Record build status and limitations for each release.
+
+## User setup
+No new repository, paid account, or VPS required for local UI/core work. Keep existing working APK. For optional self-hosted AI, use a separate host, verify OS/RAM/CPU/GPU/disk before selecting model. For managed API, configure secret on backend only, after cost approval. Never send tokens/passwords in chat or commit them.
