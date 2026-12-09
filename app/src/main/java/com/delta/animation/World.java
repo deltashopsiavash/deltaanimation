@@ -5,7 +5,7 @@ import android.graphics.Color;
 
 /** Composable vector scenery, props and secondary actors; no downloaded art required. */
 final class World {
- static boolean any(String t,String... words){return Scene.has(t,words);}
+ static boolean any(String t,String... words){for(String w:words){if(java.util.Arrays.asList("میز","زن","مرد","سگ","سنگ","مه","گل","در","شب","برف","شهر").contains(w)){if(java.util.regex.Pattern.compile("(?<![\\p{L}\\p{N}])"+java.util.regex.Pattern.quote(w)+"(?![\\p{L}\\p{N}])").matcher(t).find())return true;}else if(t.contains(w))return true;}return false;}
  static void add(Scene s,String p){if(!s.props.contains(p))s.props.add(p);}
  static void enrich(Scene s,String t){
   String n=t.replace('ي','ی').replace('ك','ک').replace("\u200c","");
@@ -19,7 +19,7 @@ final class World {
   else if(any(n,"کوه"))s.env="mountain";
   else if(any(n,"پارک"))s.env="park";
   String[][] props={{"boat","قایق"},{"oar","پارو"},{"scuba","غواص","کپسول"},{"shark","کوسه"},{"pirate_ship","دزدان دریایی","دزد دریایی","کشتی"},{"traffic","پر از ماشین","ماشین زیاد","خیابان شلوغ","ترافیک"},{"car","ماشین","خودرو"},{"trees","درخت","جنگل"},{"chair","صندلی"},{"phone","گوشی","موبایل","تلفن"},{"table","میز"},{"lamp","چراغ"},{"tank","تانک"},{"smoke","دود"},{"rocks","سنگ"},{"fish","ماهی"},{"door","درب","در را"},{"computer","کامپیوتر","رایانه"},{"bed","تخت"},{"book","کتاب"},{"dog","سگ"},{"cat","گربه"},{"sword","شمشیر"},{"shield","سپر"},{"bike","دوچرخه"},{"bus","اتوبوس"},{"flower","دسته گل","گل رز"},{"bag","کیف"},{"umbrella","چتر"}};
-  for(String[] p:props)for(int i=1;i<p.length;i++)if(n.contains(p[i])){add(s,p[0]);break;}
+  for(String[] p:props)for(int i=1;i<p.length;i++)if(any(n,p[i])){add(s,p[0]);break;}
   if(any(n,"پارو"))s.move="row";
   else if(any(n,"سوار ماشین","سوار خودرو","سوار یه ماشین"))s.move="enter_car";
   else if(any(n,"پیاده می","پیاده شد","پیادهمی"))s.move="exit_car";
@@ -109,13 +109,13 @@ final class World {
   case "monster":a.skin=0xff8d85bd;a.hairStyle="mohawk";a.shirt=0xff59566f;a.move="attack";a.mood="angry";a.build=1.2f;break;
   case "child":a.stature=.72f;a.shirt=0xffe1ae62;a.move="wave";break;
   case "man":a.hairStyle="short";a.shirt=0xff508eaa;break;
-  case "girl":case "woman":a.face="oval";a.hairStyle=s.castStyle;a.shoes=s.castHeels?0xffa54469:0xff344251;a.stature=.93f;break;default:break;}
+  case "girl":case "woman":a.face="oval";a.hairStyle=s.castStyle;a.shoes=s.castHeels?0xffa54469:0xff344251;a.heels=s.castHeels;a.stature=.93f;break;default:break;}
   if(s.move.equals("enter_car")||s.move.equals("exit_car"))a.move=s.move;
   if(s.move.equals("hug"))a.move="hug";
   if(index%2==1)a.stature*=.92f;return a;
  }
  static void scene(Stage g,Canvas c,Scene s,float t,float u){
-  furniture(g,c,s,t);
+  furniture(g,c,s,t);custom(g,c,s);
   boolean ocean=s.env.equals("ocean")||s.hasProp("boat"),under=s.env.equals("underwater"),car=s.hasProp("car")||s.move.equals("enter_car")||s.move.equals("exit_car")||s.move.equals("drive");
   float x=s.second?118:180,y=475;
   if(s.move.equals("walk")||s.move.equals("run"))x=65+u*(s.second?195:230);
@@ -124,10 +124,18 @@ final class World {
   if(under){x=130+u*50;y=377+(float)Math.sin(t*2)*10;}
   if(car){car(g,c,244,487,.95f,0xff6389ae,s.move.equals("enter_car")||s.move.equals("exit_car"));if(s.move.equals("enter_car"))x=65+u*135;if(s.move.equals("exit_car"))x=200-u*135;if(s.move.equals("drive")){x=224;y=443;}}
   if(s.hasProp("shark")){c.save();c.scale(-1,1,260,300);shark(g,c,260,290+(float)Math.sin(t*2)*15,.85f,t);c.restore();}
-  if(s.second||!s.cast.equals("none"))for(int i=0;i<s.castCount;i++){Scene a=secondary(s,i);float sx=s.cast.equals("zombie")?Math.max(24,x-65-i*39):s.cast.equals("pirate")?238+i*28:258-i*30;float sy=s.cast.equals("pirate")?320:475;if(s.move.equals("enter_car"))sx=92+u*133;if(s.move.equals("hug"))sx=x+43;g.actor(c,a,sx,sy,t+i*.37f,false);}
+  if(s.second||!s.cast.equals("none"))for(int i=0;i<s.castCount;i++){Scene a=secondary(s,i);float sx=s.cast.equals("zombie")?Math.max(24,x-65-i*39):s.cast.equals("pirate")?238+i*28:258-i*30;float sy=s.cast.equals("pirate")?320:475;if(s.move.equals("enter_car")){sx=92+u*133;if(u>.82f)continue;}if(s.move.equals("hug"))sx=x+43;g.actor(c,a,sx,sy,t+i*.37f,false);}
   boolean entering=s.move.equals("enter_car")&&u>.82f,exiting=s.move.equals("exit_car")&&u<.12f;
   if(!entering&&!exiting){c.save();if(under){c.rotate(-65,x,y-86);g.actor(c,s,x,y,t,false);}else g.actor(c,s,x,y,t,false);c.restore();}
   if(ocean&&s.hasProp("boat")){g.poly(c,0xff8c583b,96,y+7,264,y+7,241,y+31,119,y+31);g.line(c,103,y+10,257,y+10,3,0xffc69160);}
+ }
+ static float bounded(org.json.JSONObject obj,String key,int fallback){return Math.max(0,Math.min(100,obj.optInt(key,fallback)));}
+ static void custom(Stage g,Canvas c,Scene s){
+  for(int i=0;i<Math.min(3,s.custom.length());i++){org.json.JSONObject a=s.custom.optJSONObject(i);if(a==null)continue;org.json.JSONArray shapes=a.optJSONArray("shapes");if(shapes==null)continue;float size=Math.max(36,Math.min(234,bounded(a,"size",25)*3.6f));float x=bounded(a,"x",50)*3.6f-size/2,y=bounded(a,"y",65)*6.4f-size/2;
+   c.save();c.translate(x,y);c.scale(size/100f,size/100f);c.clipRect(0,0,100,100);
+   for(int k=0;k<Math.min(10,shapes.length());k++){org.json.JSONObject p=shapes.optJSONObject(k);if(p==null)continue;String col=p.optString("color");if(!col.matches("#[0-9a-fA-F]{6}"))continue;int color=Color.parseColor(col);float px=bounded(p,"x",10),py=bounded(p,"y",10),w=Math.max(1,bounded(p,"w",35)),h=Math.max(1,bounded(p,"h",35));switch(p.optString("kind")){case "rect":g.round(c,px,py,w,h,2,color);break;case "ellipse":g.oval(c,px,py,w,h,color);break;case "triangle":g.poly(c,color,px+w/2,py,px+w,py+h,px,py+h);break;case "line":g.line(c,px,py,px+w,py+h,3,color);break;default:break;}}
+   c.restore();
+  }
  }
  static void hair(Stage g,Canvas c,String style,int hair){
   switch(style){
