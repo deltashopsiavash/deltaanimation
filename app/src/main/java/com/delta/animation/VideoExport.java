@@ -40,7 +40,7 @@ final class VideoExport {
   }
  }
  static class GL {
-  EGLDisplay display=EGL14.EGL_NO_DISPLAY;EGLContext context=EGL14.EGL_NO_CONTEXT;EGLSurface window=EGL14.EGL_NO_SURFACE;int program,tex;final int w,h;FloatBuffer coords;
+  EGLDisplay display=EGL14.EGL_NO_DISPLAY;EGLContext context=EGL14.EGL_NO_CONTEXT;EGLSurface window=EGL14.EGL_NO_SURFACE;int program,tex;boolean allocated=false;final int w,h;FloatBuffer coords;
   GL(Surface surface,int w,int h)throws IOException{this.w=w;this.h=h;try{
    display=EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY);int[] version=new int[2];if(!EGL14.eglInitialize(display,version,0,version,1))throw new IOException("EGL initialize");
    int[] attr={EGL14.EGL_RED_SIZE,8,EGL14.EGL_GREEN_SIZE,8,EGL14.EGL_BLUE_SIZE,8,EGL14.EGL_RENDERABLE_TYPE,4,EGL14.EGL_SURFACE_TYPE,EGL14.EGL_WINDOW_BIT,0x3142,1,EGL14.EGL_NONE};EGLConfig[] configs=new EGLConfig[1];int[] n=new int[1];
@@ -56,7 +56,7 @@ final class VideoExport {
    }catch(Exception e){close();throw new IOException(e);}
   }
   int shader(int type,String src)throws IOException{int s=glCreateShader(type);glShaderSource(s,src);glCompileShader(s);int[] ok=new int[1];glGetShaderiv(s,GL_COMPILE_STATUS,ok,0);if(ok[0]==0)throw new IOException(glGetShaderInfoLog(s));return s;}
-  void draw(Bitmap b,long nanos)throws IOException{glBindTexture(GL_TEXTURE_2D,tex);GLUtils.texImage2D(GL_TEXTURE_2D,0,b,0);glDrawArrays(GL_TRIANGLE_STRIP,0,4);if(glGetError()!=GL_NO_ERROR)throw new IOException("OpenGL render error");EGLExt.eglPresentationTimeANDROID(display,window,nanos);if(!EGL14.eglSwapBuffers(display,window))throw new IOException("EGL swap error");}
+  void draw(Bitmap b,long nanos)throws IOException{glBindTexture(GL_TEXTURE_2D,tex);if(!allocated){GLUtils.texImage2D(GL_TEXTURE_2D,0,b,0);allocated=true;}else GLUtils.texSubImage2D(GL_TEXTURE_2D,0,0,0,b);glDrawArrays(GL_TRIANGLE_STRIP,0,4);if(glGetError()!=GL_NO_ERROR)throw new IOException("OpenGL render error");EGLExt.eglPresentationTimeANDROID(display,window,nanos);if(!EGL14.eglSwapBuffers(display,window))throw new IOException("EGL swap error");}
   void close(){if(display!=EGL14.EGL_NO_DISPLAY){EGL14.eglMakeCurrent(display,EGL14.EGL_NO_SURFACE,EGL14.EGL_NO_SURFACE,EGL14.EGL_NO_CONTEXT);if(window!=EGL14.EGL_NO_SURFACE)EGL14.eglDestroySurface(display,window);if(context!=EGL14.EGL_NO_CONTEXT)EGL14.eglDestroyContext(display,context);EGL14.eglTerminate(display);EGL14.eglReleaseThread();}}
  }
 }

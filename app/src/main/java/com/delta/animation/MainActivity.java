@@ -54,7 +54,7 @@ public class MainActivity extends Activity {
  void change(){stop();time=offset(selected);preview.invalidate();save();}
  interface Setter {void set(String x);}
  void choice(String name,String[] names,String[] vals,String current,Setter f){
-  editor.addView(text(name,14));Spinner sp=new Spinner(this);sp.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,names));int index=Arrays.asList(vals).indexOf(current);sp.setSelection(Math.max(0,index));editor.addView(sp);sp.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onNothingSelected(android.widget.AdapterView<?> a){} public void onItemSelected(android.widget.AdapterView<?> a,View v,int pos,long id){if(!vals[pos].equals(current)){f.set(vals[pos]);change();}}});
+  editor.addView(text(name,14));Spinner sp=new Spinner(this);sp.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,names));int index=Arrays.asList(vals).indexOf(current);sp.setSelection(Math.max(0,index));editor.addView(sp);sp.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onNothingSelected(android.widget.AdapterView<?> a){} public void onItemSelected(android.widget.AdapterView<?> a,View v,int pos,long id){f.set(vals[pos]);change();}});
  }
  void check(String n,boolean val,java.util.function.Consumer<Boolean> f){CheckBox ch=new CheckBox(this);ch.setText(n);ch.setChecked(val);editor.addView(ch);ch.setOnCheckedChangeListener((b,x)->{f.accept(x);change();});}
  void rebuildEditor(){editor.removeAllViews();Scene s=scenes.get(selected);

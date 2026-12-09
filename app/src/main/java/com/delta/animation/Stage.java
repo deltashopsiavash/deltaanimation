@@ -14,9 +14,9 @@ final class Stage {
  void poly(Canvas c,int color,float... q){Path a=new Path();a.moveTo(q[0],q[1]);for(int i=2;i<q.length;i+=2)a.lineTo(q[i],q[i+1]);a.close();p.setColor(color);p.setStyle(Paint.Style.FILL);c.drawPath(a,p);}
  void gradient(Canvas c,int top,int bottom){p.setShader(new LinearGradient(0,0,0,H,top,bottom,Shader.TileMode.CLAMP));c.drawRect(0,0,W,H,p);p.setShader(null);}
  void render(Canvas c,int width,int height,List<Scene> scenes,float time){
-  c.save();c.scale(width/(float)W,height/(float)H);Scene s=scenes.get(0);float t=Math.max(0,time);
+  c.drawColor(0xff141e32);c.save();c.scale(width/(float)W,height/(float)H);Scene s=scenes.get(0);float t=Math.max(0,time);
   for(Scene a:scenes){s=a;if(t<a.seconds)break;t-=a.seconds;}t=Math.min(t,s.seconds-.001f);float u=t/s.seconds;
-  c.save();float zoom=s.camera.equals("zoom")?1+u*.16f:1; c.scale(zoom,zoom,180,360);if(s.camera.equals("pan"))c.translate((u-.5f)*28,0);if(s.camera.equals("shake"))c.translate((float)Math.sin(t*35)*3,(float)Math.cos(t*31)*2);
+  c.save();float zoom=s.camera.equals("zoom")?1+u*.16f:s.camera.equals("pan")?1.12f:s.camera.equals("shake")?1.035f:1; c.scale(zoom,zoom,180,360);if(s.camera.equals("pan"))c.translate((u-.5f)*28,0);if(s.camera.equals("shake"))c.translate((float)Math.sin(t*35)*3,(float)Math.cos(t*31)*2);
   background(c,s,t);
   float x=s.second?118:180;if(s.move.equals("walk")||s.move.equals("run"))x=65+u*(s.second?95:230);
   actor(c,s,x,475,t,false);if(s.second)actor(c,s,255,475,t+.7f,true);
@@ -44,7 +44,7 @@ final class Stage {
   int ink=0xff22252c,skin=0xffffe1c2,shirt=other?0xffc64b67:s.shirt,hair=other?0xff492b34:s.hair;
   float l=walking?sw*24:0,r=-l;float ly=walking?Math.max(0,sw)*11:0,ry=walking?Math.max(0,-sw)*11:0;
   if(m.equals("sit")){limb(c,-9,-66,12,-38,12,-18,0xff343e50);limb(c,9,-66,30,-38,30,-18,0xff343e50);}else{limb(c,-9,-66,-10+l*.45f,-35,-12+l,-6-ly,0xff343e50);limb(c,9,-66,10+r*.45f,-35,12+r,-6-ry,0xff343e50);}
-  round(c,-21+l,-9-ly,20,9,4,ink);round(c,4+r,-9-ry,20,9,4,ink);round(c,-19+l,-8-ly,16,5,3,0xffe8edf0);round(c,6+r,-8-ry,16,5,3,0xffe8edf0);
+  float footX=m.equals("sit")?24:0,footY=m.equals("sit")?-12:0;round(c,-21+l+footX,-9-ly+footY,20,9,4,ink);round(c,4+r+footX,-9-ry+footY,20,9,4,ink);round(c,-19+l+footX,-8-ly+footY,16,5,3,0xffe8edf0);round(c,6+r+footX,-8-ry+footY,16,5,3,0xffe8edf0);
   float hx=29,hy=-70; if(m.equals("talk")){hx=32+(float)Math.sin(t*3)*6;hy=-100+(float)Math.cos(t*4)*9;}else if(m.equals("point")){hx=52;hy=-108;}else if(m.equals("jump")){hx=35;hy=-141;}else if(walking){hx=27-sw*17;hy=-74+Math.abs(sw)*9;}
   limb(c,-19,-110,-29,-89,-29+(walking?sw*15:0),-71,shirt);limb(c,19,-110,29,-91,hx,hy,shirt);oval(c,hx-6,hy-6,12,12,ink);oval(c,hx-4,hy-4,8,8,skin);
   round(c,-21,-117,42,55,9,ink);round(c,-18,-114,36,49,7,shirt);rect(c,-18,-96,36,6,0xfff1bc61);rect(c,-18,-85,36,5,0xfff1bc61);
