@@ -58,7 +58,7 @@ EOF
 systemctl daemon-reload
 systemctl enable "$UNIT"
 systemctl restart "$UNIT"
-for n in {1..15}; do curl -fsS --max-time 2 http://127.0.0.1:18765/health >/dev/null && break; sleep 1; done
+for n in {1..15}; do curl -fs --max-time 2 http://127.0.0.1:18765/health >/dev/null && break; sleep 1; done
 curl -fsS --max-time 5 http://127.0.0.1:18765/health
 echo
 if [[ -n "$DOMAIN" ]]; then
