@@ -15,19 +15,25 @@ import static android.opengl.GLES20.*;
 
 final class VideoExport {
  static Uri write(Context ctx,List<Scene> scenes,int w,int h,IntConsumer progress)throws Exception{
+  return write(ctx,scenes,w,h,false,"","",progress);
+ }
+ static Uri write(Context ctx,List<Scene> scenes,int w,int h,boolean audio,String base,String token,IntConsumer progress)throws Exception{
   File file=File.createTempFile("delta-", ".mp4",ctx.getCacheDir());
+  File voice=null,combined=null;
   MediaCodec codec=null;MediaMuxer mux=null;GL gl=null;Surface surface=null;Bitmap bitmap=null;boolean started=false;
   try{
+   if(audio){voice=File.createTempFile("delta-audio-", ".m4a",ctx.getCacheDir());StudioAudio.prepare(scenes,base,token,voice,progress);}
    MediaFormat fmt=MediaFormat.createVideoFormat("video/avc",w,h);fmt.setInteger(MediaFormat.KEY_COLOR_FORMAT,MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface);fmt.setInteger(MediaFormat.KEY_BIT_RATE,w>=1080?8000000:4000000);fmt.setInteger(MediaFormat.KEY_FRAME_RATE,30);fmt.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL,1);
    codec=MediaCodec.createEncoderByType("video/avc");codec.configure(fmt,null,null,MediaCodec.CONFIGURE_FLAG_ENCODE);surface=codec.createInputSurface();gl=new GL(surface,w,h);codec.start();started=true;
    mux=new MediaMuxer(file.getAbsolutePath(),MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);Drain drain=new Drain(codec,mux);
    bitmap=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(bitmap);Stage stage=new Stage();int count=Scene.total(scenes)*30;
-   for(int i=0;i<count;i++){drain.run(false);stage.render(c,w,h,scenes,i/30f);gl.draw(bitmap,i*1000000000L/30);if(i%15==0)progress.accept(i*95/count);}
-   codec.signalEndOfInputStream();drain.run(true);if(!drain.started)throw new IOException("Encoder did not produce video");mux.stop();mux.release();mux=null;codec.stop();started=false;progress.accept(97);
+   for(int i=0;i<count;i++){drain.run(false);stage.render(c,w,h,scenes,i/30f);gl.draw(bitmap,i*1000000000L/30);if(i%15==0)progress.accept((audio?20:0)+i*(audio?70:95)/count);}
+   codec.signalEndOfInputStream();drain.run(true);if(!drain.started)throw new IOException("Encoder did not produce video");mux.stop();mux.release();mux=null;codec.stop();started=false;progress.accept(92);
+   File source=file;if(audio){combined=File.createTempFile("delta-mixed-", ".mp4",ctx.getCacheDir());StudioAudio.combine(file,voice,combined,Scene.total(scenes)*1000000L);source=combined;}progress.accept(97);
    ContentValues v=new ContentValues();v.put(MediaStore.Video.Media.DISPLAY_NAME,"Delta_"+System.currentTimeMillis()+".mp4");v.put(MediaStore.Video.Media.MIME_TYPE,"video/mp4");v.put(MediaStore.Video.Media.RELATIVE_PATH,"Movies/DeltaAnimation");v.put(MediaStore.Video.Media.IS_PENDING,1);
    ContentResolver cr=ctx.getContentResolver();Uri uri=cr.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI,v);if(uri==null)throw new IOException("Cannot create gallery file");
-   try{try(InputStream in=new FileInputStream(file);OutputStream out=cr.openOutputStream(uri)){if(out==null)throw new IOException("Cannot open gallery file");byte[] b=new byte[65536];int n;while((n=in.read(b))!=-1)out.write(b,0,n);}v.clear();v.put(MediaStore.Video.Media.IS_PENDING,0);cr.update(uri,v,null,null);}catch(Exception e){cr.delete(uri,null,null);throw e;}progress.accept(100);return uri;
-  }finally{if(bitmap!=null)bitmap.recycle();if(gl!=null)gl.close();if(surface!=null)surface.release();if(codec!=null){if(started)try{codec.stop();}catch(Exception ignored){}codec.release();}if(mux!=null)try{mux.release();}catch(Exception ignored){}file.delete();}
+   try{try(InputStream in=new FileInputStream(source);OutputStream out=cr.openOutputStream(uri)){if(out==null)throw new IOException("Cannot open gallery file");byte[] b=new byte[65536];int n;while((n=in.read(b))!=-1)out.write(b,0,n);}v.clear();v.put(MediaStore.Video.Media.IS_PENDING,0);cr.update(uri,v,null,null);}catch(Exception e){cr.delete(uri,null,null);throw e;}progress.accept(100);return uri;
+  }finally{if(bitmap!=null)bitmap.recycle();if(gl!=null)gl.close();if(surface!=null)surface.release();if(codec!=null){if(started)try{codec.stop();}catch(Exception ignored){}codec.release();}if(mux!=null)try{mux.release();}catch(Exception ignored){}file.delete();if(voice!=null)voice.delete();if(combined!=null)combined.delete();}
  }
  static class Drain {
   final MediaCodec c;final MediaMuxer m;int track=-1;boolean started=false;
