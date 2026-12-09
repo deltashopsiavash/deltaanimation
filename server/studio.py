@@ -9,6 +9,8 @@ USE_AI=os.environ.get("DELTA_AI","0")=="1"
 AI_THREADS=max(1,min(4,int(os.environ.get("DELTA_AI_THREADS","1"))))
 PORT=int(os.environ.get("DELTA_PORT","18765"))
 LOCK=threading.BoundedSemaphore(1)
+WAITERS=threading.BoundedSemaphore(3)
+QUEUE_WAIT=15
 ROOT=Path(__file__).resolve().parent
 LIMIT=32768
 VOICE_DIR=Path("/opt/delta-animation/voices")
@@ -109,6 +111,10 @@ def basic_speak(text,voice,mood):
         dst.setparams(params);dst.writeframes(pcm)
     if len(out.getvalue())>16000000:raise RuntimeError("Audio too large")
     return out.getvalue()
+def _lock_idle():
+    if LOCK.acquire(blocking=False):
+        LOCK.release();return True
+    return False
 def stats():
     mem={}
     try:
@@ -116,7 +122,7 @@ def stats():
             if line.startswith(("MemTotal:","MemAvailable:")): k,v=line.split(":",1);mem[k]=int(v.split()[0])//1024
     except OSError: pass
     disk=shutil.disk_usage("/")
-    return dict(status="ok",version="0.3.0",ai_enabled=USE_AI,model=MODEL if USE_AI else None,voice_engine="piper (Amir / Mana)" if VOICE_READY.is_file() else ("espeak-ng" if shutil.which("espeak-ng") else None),ffmpeg=bool(shutil.which("ffmpeg")),ram_mb=mem,cpu=os.cpu_count(),disk_free_gb=round(disk.free/1024**3,1),load=round(os.getloadavg()[0],2))
+    return dict(status="ok",version="0.3.1",processing_busy=not _lock_idle(),ai_enabled=USE_AI,model=MODEL if USE_AI else None,voice_engine="piper (Amir / Mana)" if VOICE_READY.is_file() else ("espeak-ng" if shutil.which("espeak-ng") else None),ffmpeg=bool(shutil.which("ffmpeg")),ram_mb=mem,cpu=os.cpu_count(),disk_free_gb=round(disk.free/1024**3,1),load=round(os.getloadavg()[0],2))
 class Handler(http.server.BaseHTTPRequestHandler):
     server_version="DeltaStudio"
     sys_version=""
@@ -127,6 +133,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if not isinstance(data,bytes): data=json.dumps(data,ensure_ascii=False).encode()
         self.send_response(status);self.send_header("Content-Type",mime);self.send_header("Content-Length",str(len(data)));self.send_header("Cache-Control","no-store");self.send_header("X-Content-Type-Options","nosniff");self.send_header("X-Frame-Options","DENY");self.send_header("Referrer-Policy","no-referrer")
         if auth:self.send_header("WWW-Authenticate",'Basic realm="Delta Studio", charset="UTF-8"')
+        if status==429:self.send_header("Retry-After","5")
         self.end_headers();self.wfile.write(data)
     def authenticated(self):
         a=self.headers.get("Authorization","")
@@ -158,7 +165,16 @@ class Handler(http.server.BaseHTTPRequestHandler):
             t=body.get("story" if path=="/api/plan" else "text","")
             if not isinstance(t,str) or not t.strip() or len(t)>3000:raise ValueError()
         except (ValueError,TypeError,UnicodeError):self.send(400,{"error":"Text must contain 1–3000 characters"});return
-        if not LOCK.acquire(blocking=False):self.send(429,{"error":"Server busy; retry after current task"});return
+        # Local rule planning is lightweight and never competes for the inference lock.
+        if path=="/api/plan" and (not USE_AI or body.get("engine")=="rules"):
+            self.send(200,{"engine":"rules","scenes":rules(t)});return
+        if not WAITERS.acquire(blocking=False):
+            self.send(429,{"error":"Server queue full","retry_after":5});return
+        try:
+            acquired=LOCK.acquire(timeout=QUEUE_WAIT)
+        finally:WAITERS.release()
+        if not acquired:
+            self.send(429,{"error":"Server processing another task","retry_after":5});return
         try:
             if path=="/api/plan":
                 if USE_AI and body.get("engine")!="rules":
