@@ -51,7 +51,7 @@ final class Stage {
    if(stride||swim){float hipAngle=(float)Math.sin(a)*(run?48:walk?29:22),bend=Math.max(0,(float)Math.cos(a))*(run?65:walk?35:25);float angle=(float)Math.toRadians(hipAngle),kangle=(float)Math.toRadians(hipAngle-bend);knee=hip+33*(float)Math.sin(angle);ky=-66+33*(float)Math.cos(angle);fx=knee+31*(float)Math.sin(kangle);fy=ky+31*(float)Math.cos(kangle);}
    if(seated){knee=hip+29;ky=-57;fx=knee;fy=-23;}else if(m.equals("crouch")){knee=hip+(k==0?-19:19);ky=-36;fx=hip+(k==0?-8:8);fy=-12;}else if(m.equals("jump")){knee=hip+(k==0?-12:16);ky=-40;fx=hip;fy=-22;}
    limb(c,hip,-66,knee,ky,fx,fy,pants);endX[k]=fx;endY[k]=fy;
-   round(c,fx-8,fy-3,19,9,4,ink);round(c,fx-7,fy-2,16,6,3,s.shoes);if(s.hasProp("scuba"))poly(c,0xffe4bc4d,fx-5,fy,fx+18,fy-2,fx+25,fy+8,fx-7,fy+7);
+   if(s.heels){poly(c,s.shoes,fx-7,fy-6,fx+8,fy-2,fx+12,fy+2,fx-7,fy+1);line(c,fx-6,fy,fx-6,fy+8,3,s.shoes);}else{round(c,fx-8,fy-3,19,9,4,ink);round(c,fx-7,fy-2,16,6,3,s.shoes);}if(s.hasProp("scuba"))poly(c,0xffe4bc4d,fx-5,fy,fx+18,fy-2,fx+25,fy+8,fx-7,fy+7);
   }
   float lx=-28,ly=-73,rx=29,ry=-73;
   if(stride){lx=-24-sw*(run?29:20);rx=24+sw*(run?29:20);ly=-82-cw*10;ry=-82+cw*10;}
