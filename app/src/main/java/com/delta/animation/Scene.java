@@ -4,13 +4,15 @@ import java.util.*;
 
 final class Scene {
  String text="", env="room", move="talk", weather="none", camera="zoom", mood="happy";
+ String voice="male", voiceMood="normal", sound="auto", transition="fade", hairStyle="round";
+ int skin=0xffffe1c2, pants=0xff343e50; boolean narration=true; transient float[] mouth;
  int hair=0xff493127, shirt=0xffed803b, seconds=5;
  boolean glasses=true, second=false, night=false, captions=true;
  JSONObject json() throws JSONException {
-  return new JSONObject().put("text",text).put("env",env).put("move",move).put("weather",weather).put("camera",camera).put("mood",mood).put("hair",hair).put("shirt",shirt).put("seconds",seconds).put("glasses",glasses).put("second",second).put("night",night).put("captions",captions);
+  return new JSONObject().put("text",text).put("env",env).put("move",move).put("weather",weather).put("camera",camera).put("mood",mood).put("hair",hair).put("shirt",shirt).put("seconds",seconds).put("glasses",glasses).put("second",second).put("night",night).put("captions",captions).put("voice",voice).put("voiceMood",voiceMood).put("sound",sound).put("transition",transition).put("hairStyle",hairStyle).put("skin",skin).put("pants",pants).put("narration",narration);
  }
  static Scene read(JSONObject j) {
-  Scene s=new Scene();s.text=j.optString("text");s.env=j.optString("env","room");s.move=j.optString("move","talk");s.weather=j.optString("weather","none");s.camera=j.optString("camera","zoom");s.mood=j.optString("mood","happy");s.hair=j.optInt("hair",s.hair);s.shirt=j.optInt("shirt",s.shirt);s.seconds=Math.max(2,Math.min(30,j.optInt("seconds",5)));s.glasses=j.optBoolean("glasses",true);s.second=j.optBoolean("second");s.night=j.optBoolean("night");s.captions=j.optBoolean("captions",true);return s;
+  Scene s=new Scene();s.text=j.optString("text");s.env=j.optString("env","room");s.move=j.optString("move","talk");s.weather=j.optString("weather","none");s.camera=j.optString("camera","zoom");s.mood=j.optString("mood","happy");s.hair=j.optInt("hair",s.hair);s.shirt=j.optInt("shirt",s.shirt);s.seconds=Math.max(2,Math.min(30,j.optInt("seconds",5)));s.glasses=j.optBoolean("glasses",true);s.second=j.optBoolean("second");s.night=j.optBoolean("night");s.captions=j.optBoolean("captions",true);s.voice=j.optString("voice","male");s.voiceMood=j.optString("voiceMood","normal");s.sound=j.optString("sound","auto");s.transition=j.optString("transition","fade");s.hairStyle=j.optString("hairStyle","round");s.skin=j.optInt("skin",s.skin);s.pants=j.optInt("pants",s.pants);s.narration=j.optBoolean("narration",true);return s;
  }
  static boolean has(String x,String... words){for(String w:words)if(x.contains(w))return true;return false;}
  static ArrayList<Scene> plan(String story) {
