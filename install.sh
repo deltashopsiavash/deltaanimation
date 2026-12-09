@@ -76,6 +76,7 @@ $DOMAIN {
   reverse_proxy 127.0.0.1:18765
 }
 EOF
+  chmod 0644 "$APP/Caddyfile"
   "$APP/caddy" validate --config "$APP/Caddyfile" --adapter caddyfile
   cat > /etc/systemd/system/"$PROXY" <<'EOF'
 [Unit]
