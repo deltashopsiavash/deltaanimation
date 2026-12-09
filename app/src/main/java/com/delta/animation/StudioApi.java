@@ -14,7 +14,7 @@ final class StudioApi {
         return new URI("https", null, u.getHost(), u.getPort(), null, null, null).toString();
     }
     static byte[] request(String base, String token, String path, JSONObject data, int max) throws Exception {
-        long deadline=android.os.SystemClock.elapsedRealtime()+240000;
+        long deadline=android.os.SystemClock.elapsedRealtime()+300000;
         for(int attempt=0;;attempt++){
             try{return requestOnce(base,token,path,data,max);}
             catch(BusyException e){
@@ -28,7 +28,7 @@ final class StudioApi {
         if(token==null || token.length()<32)throw new IOException("کلید اتصال معتبر نیست");
         URL url=new URL(normalize(base)+path);
         HttpsURLConnection c=(HttpsURLConnection)url.openConnection();
-        c.setInstanceFollowRedirects(false);c.setConnectTimeout(12000);c.setReadTimeout(180000);
+        c.setInstanceFollowRedirects(false);c.setConnectTimeout(12000);c.setReadTimeout(240000);
         c.setRequestProperty("Authorization","Bearer "+token);
         try{
             if(data!=null){c.setRequestMethod("POST");c.setDoOutput(true);c.setRequestProperty("Content-Type","application/json; charset=utf-8");byte[] b=data.toString().getBytes(StandardCharsets.UTF_8);c.setFixedLengthStreamingMode(b.length);try(OutputStream out=c.getOutputStream()){out.write(b);}}
