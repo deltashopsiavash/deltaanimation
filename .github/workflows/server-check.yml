@@ -1,0 +1,24 @@
+name: Check Studio Server
+on:
+  push:
+    branches: [main]
+    paths: ['server/**', 'install.sh', 'update.sh', '.github/workflows/server-check.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends espeak-ng
+      - run: bash -n install.sh update.sh server/enable-ai.sh
+      - run: python3 -m py_compile server/studio.py && python3 server/studio.py --self-test
+      - name: Authenticated HTTP and WAV smoke test
+        run: |
+          export DELTA_TOKEN=ci-only-ephemeral-test-token-1234567890 DELTA_PORT=18765
+          python3 server/studio.py &
+          PID=$!
+          trap 'kill "$PID" || true' EXIT
+          for n in {1..15}; do curl -fsS http://127.0.0.1:18765/health && break; sleep 1; done
+          python3 server/smoke.py
