@@ -117,17 +117,36 @@ def ollama(story):
         detail=re.sub(r"[\r\n\x00-\x1f]"," ",detail)[:250]
         print("OLLAMA_HTTP_ERROR",exc.code,detail,file=sys.stderr,flush=True)
         raise RuntimeError("Ollama HTTP "+str(exc.code)) from exc
-    planned=parse_storyboard(raw)
+    return ground_story(story,parse_storyboard(raw))
+def ground_story(story,planned):
     source=rules(story)
-    if len(source)==1:
-        explicit=source[0]
-        if len(planned)>1: planned=planned[:1]
-        p=planned[0];p["text"]=explicit["text"];p["weather"]=explicit["weather"];p["night"]=explicit["night"]
+    def merge(p,explicit):
+        p["text"]=explicit["text"];p["weather"]=explicit["weather"];p["night"]=explicit["night"]
         if explicit["env"]!="room":p["env"]=explicit["env"]
         if explicit["move"]!="idle":p["move"]=explicit["move"]
         p["props"]=list(dict.fromkeys(explicit["props"]+p["props"]))[:12]
         if explicit["cast"]!="none":
             for k in ("cast","cast_count","cast_hair","cast_style","cast_eyes","cast_heels","second"):p[k]=explicit[k]
+        elif not has(explicit["text"],"همراه","با ","کنار","دو نفر"):
+            p["cast"]="none";p["second"]=False
+        p["captions"]=False
+        return p
+    if len(source)==1:
+        planned=[merge(planned[0],source[0])]
+    elif len(source)==len(planned):
+        planned=[merge(p,e) for p,e in zip(planned,source)]
+    else:
+        # Keep each explicit beat in order rather than losing it when the model
+        # merges multiple sentences. Match distinctive objects and movement.
+        remaining=list(planned);result=[]
+        for e in source[:8]:
+            def score(p):
+                return 3*len(set(e["props"])&set(p["props"]))+2*(e["move"]==p["move"])+2*(e["env"]==p["env"])+(e["cast"]!="none" and e["cast"]==p["cast"])
+            match=max(remaining,key=score) if remaining else None
+            if match is not None and score(match)>=2:
+                remaining.remove(match);result.append(merge(match,e))
+            else:result.append(e)
+        planned=result
     for p in planned:
         if p["move"] in ("enter_car","exit_car","drive") and p["env"]=="room":p["env"]="road"
     return planned
@@ -271,6 +290,10 @@ if __name__=="__main__":
         assert storyboard_schema()["properties"]["scenes"]["items"]["properties"]["move"]["enum"]==MOVE
         for text,env,move,prop,cast in [("داخل آب با کپسول غواصی با کوسه میجنگه","underwater","fight","shark","none"),("در خیابان پر از ماشین از دست زامبی فرار میکنه","city","run","traffic","zombie"),("روی قایق پارو میزنه","ocean","row","boat","none"),("با دختر موهای بلند طلایی چشمش آبی سوار ماشین میشه","road","enter_car","car","girl")]:
             x=base_scene(text);assert (x["env"],x["move"],x["cast"])==(env,move,cast) and prop in x["props"] and not x["captions"],x
+        grounded=ground_story("روی قایق پارو میزنه. داخل آب با کوسه میجنگه",[base_scene("در اتاق برف میبارد")])
+        assert len(grounded)==2 and grounded[0]["env"]=="ocean" and grounded[1]["move"]=="fight" and all(x["weather"]=="none" for x in grounded)
+        assert base_scene("یک دختر روی صندلی نشسته و با گوشی کار میکنه")["move"]=="phone"
+        assert not base_scene("یک دختر روی صندلی نشسته و با گوشی کار میکنه")["second"]
         assert len(custom_assets([{"name":"rocket","shapes":[{"kind":"ellipse","color":"#ffffff","x":20,"y":10,"w":50,"h":80}]}]))==1
         assert not custom_assets([{"name":"bad","shapes":[{"kind":"script","color":"#ffffff"}]}])
         assert basic_speak("سلام","female","normal").startswith(b"RIFF")
