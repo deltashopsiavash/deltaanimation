@@ -2,6 +2,7 @@
 """Delta Studio lightweight, authenticated local backend."""
 import io, wave, base64, hmac, http.server, json, os, re, shutil, subprocess, threading, urllib.request, urllib.error, sys, time
 from pathlib import Path
+from urllib.parse import urlsplit
 KEY=os.environ.get("DELTA_TOKEN","")
 MODEL=os.environ.get("DELTA_MODEL","qwen2.5:1.5b")
 USE_AI=os.environ.get("DELTA_AI","0")=="1"
@@ -114,26 +115,28 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if not self.authenticated(): self.send(401,{"error":"Authentication required"},auth=True);return False
         return True
     def do_GET(self):
-        if self.path=="/health": self.send(200,{"status":"ok"});return
+        path=urlsplit(self.path).path
+        if path=="/health": self.send(200,{"status":"ok"});return
         if not self.guard():return
-        if self.path=="/":self.send(200,(ROOT/"dashboard.html").read_bytes(),"text/html; charset=utf-8")
-        elif self.path=="/api/status":self.send(200,stats())
+        if path=="/":self.send(200,(ROOT/"dashboard.html").read_bytes(),"text/html; charset=utf-8")
+        elif path=="/api/status":self.send(200,stats())
         else:self.send(404,{"error":"Not found"})
     def do_POST(self):
+        path=urlsplit(self.path).path
         if not self.guard():return
-        if self.path not in ("/api/plan","/api/tts"):self.send(404,{"error":"Not found"});return
+        if path not in ("/api/plan","/api/tts"):self.send(404,{"error":"Not found"});return
         if self.headers.get_content_type()!="application/json":self.send(415,{"error":"JSON required"});return
         try:
             n=int(self.headers.get("Content-Length","0"))
             if not 0<n<=LIMIT: self.send(413,{"error":"Invalid request size"});return
             body=json.loads(self.rfile.read(n))
             if not isinstance(body,dict):raise ValueError()
-            t=body.get("story" if self.path=="/api/plan" else "text","")
+            t=body.get("story" if path=="/api/plan" else "text","")
             if not isinstance(t,str) or not t.strip() or len(t)>3000:raise ValueError()
         except (ValueError,TypeError,UnicodeError):self.send(400,{"error":"Text must contain 1–3000 characters"});return
         if not LOCK.acquire(blocking=False):self.send(429,{"error":"Server busy; retry after current task"});return
         try:
-            if self.path=="/api/plan":
+            if path=="/api/plan":
                 if USE_AI and body.get("engine")!="rules":
                     try:self.send(200,{"engine":"ollama","scenes":ollama(t)});return
                     except Exception as exc:
