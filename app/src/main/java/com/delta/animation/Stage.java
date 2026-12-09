@@ -14,7 +14,7 @@ final class Stage {
  void poly(Canvas c,int color,float... q){Path a=new Path();a.moveTo(q[0],q[1]);for(int i=2;i<q.length;i+=2)a.lineTo(q[i],q[i+1]);a.close();p.setColor(color);p.setStyle(Paint.Style.FILL);c.drawPath(a,p);}
  void gradient(Canvas c,int top,int bottom){p.setShader(new LinearGradient(0,0,0,H,top,bottom,Shader.TileMode.CLAMP));c.drawRect(0,0,W,H,p);p.setShader(null);}
  void render(Canvas c,int width,int height,List<Scene> scenes,float time){
-  c.drawColor(0xff141e32);c.save();c.scale(width/(float)W,height/(float)H);Scene s=scenes.get(0);float t=Math.max(0,time);
+  c.save();c.clipRect(0,0,width,height);rect(c,0,0,width,height,0xff141e32);c.scale(width/(float)W,height/(float)H);Scene s=scenes.get(0);float t=Math.max(0,time);
   for(Scene a:scenes){s=a;if(t<a.seconds)break;t-=a.seconds;}t=Math.min(t,s.seconds-.001f);float u=t/s.seconds;
   c.save();float zoom=s.camera.equals("zoom")?1+u*.16f:s.camera.equals("pan")?1.12f:s.camera.equals("shake")?1.035f:1; c.scale(zoom,zoom,180,360);if(s.camera.equals("pan"))c.translate((u-.5f)*28,0);if(s.camera.equals("shake"))c.translate((float)Math.sin(t*35)*3,(float)Math.cos(t*31)*2);
   background(c,s,t);
@@ -22,6 +22,7 @@ final class Stage {
   actor(c,s,x,475,t,false);if(s.second)actor(c,s,255,475,t+.7f,true);
   effects(c,s,t);c.restore();
   if(s.captions&&!s.text.isEmpty()){tp.setColor(Color.WHITE);tp.setTextSize(15);tp.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));StaticLayout sl=StaticLayout.Builder.obtain(s.text,0,s.text.length(),tp,320).setAlignment(Layout.Alignment.ALIGN_CENTER).setMaxLines(3).setEllipsize(TextUtils.TruncateAt.END).setTextDirection(TextDirectionHeuristics.FIRSTSTRONG_RTL).build();float y=605-sl.getHeight();round(c,10,y-8,340,sl.getHeight()+16,9,0xc8111827);c.save();c.translate(20,y);sl.draw(c);c.restore();}
+  if(s.transition.equals("fade")){float opacity=Math.max(0,1-Math.min(t,s.seconds-t)/.35f);rect(c,0,0,W,H,((int)(opacity*235))<<24);}
   c.restore();
  }
  void background(Canvas c,Scene s,float t){
@@ -40,20 +41,23 @@ final class Stage {
   float jump=m.equals("jump")?Math.abs((float)Math.sin(t*2.7))*55:0;float bob=walking?Math.abs(sw)*5:0;
   oval(c,x-30,y-3,60,10,0x45000000);c.save();c.translate(x,y-jump-bob);c.scale(other?.85f:1,other?.85f:1);
   if(m.equals("fall")){c.translate(0,-12);c.rotate(Math.min(85,t*60),0,-20);}
-  if(m.equals("sit"))c.translate(0,20);
-  int ink=0xff22252c,skin=0xffffe1c2,shirt=other?0xffc64b67:s.shirt,hair=other?0xff492b34:s.hair;
-  float l=walking?sw*24:0,r=-l;float ly=walking?Math.max(0,sw)*11:0,ry=walking?Math.max(0,-sw)*11:0;
-  if(m.equals("sit")){limb(c,-9,-66,12,-38,12,-18,0xff343e50);limb(c,9,-66,30,-38,30,-18,0xff343e50);}else{limb(c,-9,-66,-10+l*.45f,-35,-12+l,-6-ly,0xff343e50);limb(c,9,-66,10+r*.45f,-35,12+r,-6-ry,0xff343e50);}
+  if(m.equals("sit"))c.translate(0,20);if(m.equals("dance")){c.translate((float)Math.sin(t*5)*13,-Math.abs((float)Math.sin(t*5))*12);c.rotate((float)Math.sin(t*5)*9,0,-70);}
+  int ink=0xff22252c,skin=other?0xffffe1c2:s.skin,shirt=other?0xffc64b67:s.shirt,hair=other?0xff492b34:s.hair;
+  float l=walking||m.equals("dance")?sw*24:0,r=-l;float ly=walking?Math.max(0,sw)*11:0,ry=walking?Math.max(0,-sw)*11:0;
+  if(m.equals("sit")){limb(c,-9,-66,12,-38,12,-18,s.pants);limb(c,9,-66,30,-38,30,-18,s.pants);}else{limb(c,-9,-66,-10+l*.45f,-35,-12+l,-6-ly,s.pants);limb(c,9,-66,10+r*.45f,-35,12+r,-6-ry,s.pants);}
   float footX=m.equals("sit")?24:0,footY=m.equals("sit")?-12:0;round(c,-21+l+footX,-9-ly+footY,20,9,4,ink);round(c,4+r+footX,-9-ry+footY,20,9,4,ink);round(c,-19+l+footX,-8-ly+footY,16,5,3,0xffe8edf0);round(c,6+r+footX,-8-ry+footY,16,5,3,0xffe8edf0);
-  float hx=29,hy=-70; if(m.equals("talk")){hx=32+(float)Math.sin(t*3)*6;hy=-100+(float)Math.cos(t*4)*9;}else if(m.equals("point")){hx=52;hy=-108;}else if(m.equals("jump")){hx=35;hy=-141;}else if(walking){hx=27-sw*17;hy=-74+Math.abs(sw)*9;}
+  float hx=29,hy=-70; if(m.equals("talk")){hx=32+(float)Math.sin(t*3)*6;hy=-100+(float)Math.cos(t*4)*9;}else if(m.equals("point")){hx=52;hy=-108;}else if(m.equals("wave")){hx=39+(float)Math.sin(t*9)*9;hy=-149;}else if(m.equals("dance")){hx=48;hy=-105+(float)Math.sin(t*5)*38;}else if(m.equals("cry")){hx=17;hy=-144;}else if(m.equals("jump")){hx=35;hy=-141;}else if(walking){hx=27-sw*17;hy=-74+Math.abs(sw)*9;}
   limb(c,-19,-110,-29,-89,-29+(walking?sw*15:0),-71,shirt);limb(c,19,-110,29,-91,hx,hy,shirt);oval(c,hx-6,hy-6,12,12,ink);oval(c,hx-4,hy-4,8,8,skin);
   round(c,-21,-117,42,55,9,ink);round(c,-18,-114,36,49,7,shirt);rect(c,-18,-96,36,6,0xfff1bc61);rect(c,-18,-85,36,5,0xfff1bc61);
   if(other)round(c,-28,-173,56,66,18,hair);
   round(c,-24,-175,48,58,18,ink);round(c,-21,-172,42,52,15,skin);
-  oval(c,-27,-186,54,30,hair);oval(c,-26,-176,17,20,hair);oval(c,12,-176,13,15,hair);
+  if(!other&&s.hairStyle.equals("short"))round(c,-23,-180,46,16,6,hair);
+  else if(!other&&s.hairStyle.equals("spiky"))poly(c,hair,-26,-158,-26,-182,-18,-190,-11,-181,-3,-194,5,-181,14,-190,25,-177,24,-157,15,-169,-17,-169);
+  else if(!other&&s.hairStyle.equals("bald")){}
+  else{oval(c,-27,-186,54,30,hair);oval(c,-26,-176,17,20,hair);oval(c,12,-176,13,15,hair);}
   oval(c,-13,-152,5,6,ink);oval(c,8,-152,5,6,ink);
   if(s.glasses&&!other){p.setColor(ink);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(2);c.drawRoundRect(-18,-156,-2,-143,4,4,p);c.drawRoundRect(2,-156,18,-143,4,4,p);p.setStyle(Paint.Style.FILL);line(c,-2,-150,2,-150,2,ink);}
-  if(s.mood.equals("angry")){line(c,-15,-159,-3,-155,2,ink);line(c,3,-155,15,-159,2,ink);}if(s.mood.equals("scared")||m.equals("talk")&&Math.sin(t*13)>.05)oval(c,-5,-139,10,9,ink);else{p.setColor(ink);p.setStrokeWidth(2);p.setStyle(Paint.Style.STROKE);c.drawArc(-7,-141,7,-130,s.mood.equals("sad")?190:10,160,false,p);p.setStyle(Paint.Style.FILL);}c.restore();
+  if(s.mood.equals("angry")){line(c,-15,-159,-3,-155,2,ink);line(c,3,-155,15,-159,2,ink);}float mouth=s.mouth==null?-1:s.mouth[Math.min(s.mouth.length-1,Math.max(0,(int)(t*30)))];if(!other&&mouth>=0){oval(c,-5,-137-mouth*4,10,2+mouth*9,ink);}else if(s.mood.equals("scared")||m.equals("talk")&&Math.sin(t*13)>.05)oval(c,-5,-139,10,9,ink);else{p.setColor(ink);p.setStrokeWidth(2);p.setStyle(Paint.Style.STROKE);c.drawArc(-7,-141,7,-130,s.mood.equals("sad")?190:10,160,false,p);p.setStyle(Paint.Style.FILL);}if(m.equals("cry")){oval(c,-15,-145+(t*22)%13,4,8,0xff63c5ef);oval(c,11,-145+(t*22+5)%13,4,8,0xff63c5ef);}c.restore();
  }
  void effects(Canvas c,Scene s,float t){
   if(s.weather.equals("rain")||s.weather.equals("snow"))for(int i=0;i<80;i++){float x=(i*83+360-(t*12)%360)%360,y=(i*113+t*(s.weather.equals("rain")?240:35))%640;if(s.weather.equals("rain"))line(c,x,y,x-5,y+18,1,0x779fdcf1);else oval(c,x,y,3,3,0xccffffff);}
