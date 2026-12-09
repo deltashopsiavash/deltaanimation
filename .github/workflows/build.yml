@@ -25,14 +25,14 @@ jobs:
       - name: Compile and lint
         run: gradle --no-daemon :app:assembleDebug :app:lintDebug
       - name: Prepare APK
-        run: cp app/build/outputs/apk/debug/app-debug.apk DeltaAnimation-0.2.0.apk
+        run: cp app/build/outputs/apk/debug/app-debug.apk DeltaAnimation-0.3.0.apk
       - uses: actions/upload-artifact@v4
         with:
           name: DeltaAnimation-APK
-          path: DeltaAnimation-0.2.0.apk
+          path: DeltaAnimation-0.3.0.apk
       - name: Publish test release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="test-${GITHUB_RUN_NUMBER}"
-          gh release create "$TAG" DeltaAnimation-0.2.0.apk --target "$GITHUB_SHA" --title "Delta Animation 0.2.0 (test $GITHUB_RUN_NUMBER)" --notes "Connected Android preview: HTTPS storyboard and WAV preview; silent MP4; device testing required."
+          gh release create "$TAG" DeltaAnimation-0.3.0.apk --target "$GITHUB_SHA" --title "Delta Animation 0.3.0 (test $GITHUB_RUN_NUMBER)" --notes "Modular Persian studio; local projects, animated tools, server planning, AAC narration and effects in MP4. Real-device verification required."
