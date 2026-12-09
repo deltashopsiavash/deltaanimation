@@ -21,7 +21,7 @@ final class Stage {
   float x=s.second?118:180;if(s.move.equals("walk")||s.move.equals("run"))x=65+u*(s.second?95:230);
   actor(c,s,x,475,t,false);if(s.second)actor(c,s,255,475,t+.7f,true);
   effects(c,s,t);c.restore();
-  if(s.captions&&!s.text.isEmpty()){tp.setColor(Color.WHITE);tp.setTextSize(15);tp.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));StaticLayout sl=StaticLayout.Builder.obtain(s.text,0,s.text.length(),tp,320).setAlignment(Layout.Alignment.ALIGN_CENTER).setMaxLines(3).setEllipsize(TextUtils.TruncateAt.END).setTextDirection(TextDirectionHeuristics.FIRSTSTRONG_RTL).build();float y=605-sl.getHeight();round(c,10,y-8,340,sl.getHeight()+16,9,0xc8111827);c.save();c.translate(20,y);sl.draw(c);c.restore();}
+  String subtitle=s.caption();if(s.captions&&!subtitle.isEmpty()){tp.setColor(s.captionColor);tp.setTextSize(s.captionSize);tp.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));StaticLayout sl=StaticLayout.Builder.obtain(subtitle,0,subtitle.length(),tp,320).setAlignment(Layout.Alignment.ALIGN_CENTER).setMaxLines(3).setEllipsize(TextUtils.TruncateAt.END).setTextDirection(TextDirectionHeuristics.FIRSTSTRONG_RTL).build();float y=605-sl.getHeight();round(c,10,y-8,340,sl.getHeight()+16,9,0xc8111827);c.save();c.translate(20,y);sl.draw(c);c.restore();}
   if(s.transition.equals("fade")){float opacity=Math.max(0,1-Math.min(t,s.seconds-t)/.35f);rect(c,0,0,W,H,((int)(opacity*235))<<24);}
   c.restore();
  }
