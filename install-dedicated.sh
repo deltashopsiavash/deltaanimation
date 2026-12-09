@@ -44,7 +44,7 @@ EOF
 systemctl daemon-reload
 systemctl enable ollama.service
 systemctl restart ollama.service
-for n in {1..30}; do curl -fsS --max-time 2 http://127.0.0.1:11434/api/tags >/dev/null && break; sleep 1; done
+for n in {1..30}; do curl -fs --max-time 2 http://127.0.0.1:11434/api/tags >/dev/null && break; sleep 1; done
 curl -fsS --max-time 5 http://127.0.0.1:11434/api/tags >/dev/null
 if OLLAMA_HOST=127.0.0.1:11434 ollama show "$MODEL" >/dev/null 2>&1; then
   echo "Reusing existing model: $MODEL"
@@ -66,11 +66,14 @@ with os.fdopen(fd,"w") as f:f.write("\n".join(s)+"\n")
 os.replace(q,p)
 PY
 systemctl restart delta-animation
-for n in {1..15}; do curl -fsS --max-time 2 http://127.0.0.1:18765/health >/dev/null && break; sleep 1; done
+for n in {1..15}; do curl -fs --max-time 2 http://127.0.0.1:18765/health >/dev/null && break; sleep 1; done
 echo "Testing AI storyboard and voice on this machine..."
 python3 server/dedicated-smoke.py
 git rev-parse HEAD > /opt/delta-animation/DEPLOYED_COMMIT
 echo "Delta dedicated setup finished."
 echo "Read the private token locally (never send it in chat):"
 echo "sed -n 's/^DELTA_TOKEN=//p' /etc/delta-animation/studio.env"
-if [[ -n "$DOMAIN" ]]; then echo "Panel: https://$DOMAIN ; username: delta"; fi
+if [[ -n "$DOMAIN" ]]; then
+  echo "Panel: https://$DOMAIN ; username: delta"
+  if curl -fsS --connect-timeout 5 --max-time 10 "https://$DOMAIN/health"; then echo; echo "HTTPS_OK"; else echo "HTTPS_PENDING: inspect DNS and journalctl -u delta-animation-proxy"; fi
+fi
