@@ -15,40 +15,54 @@ ROOT=Path(__file__).resolve().parent
 LIMIT=32768
 VOICE_DIR=Path("/opt/delta-animation/voices")
 VOICE_READY=VOICE_DIR/"ready"
-ENV=["room","lab","city","beach","forest","mars","desert"]
-MOVE=["talk","idle","walk","run","jump","sit","point","fall"]
+ENV=["room","lab","city","beach","forest","mars","desert","ocean","underwater","battlefield","road","car_interior","school","hospital","mountain","park"]
+MOVE=["talk","idle","walk","run","jump","sit","point","fall","wave","dance","cry","row","swim","dive","fight","enter_car","exit_car","drive","hug","phone","look","crouch","attack"]
 MOOD=["happy","sad","scared","angry"]
 WEATHER=["none","rain","snow","fog","fire"]
-CAMERA=["fixed","zoom","pan","shake"]
+CAMERA=["fixed","zoom","pan","shake","tracking"]
+PROPS=["boat","oar","scuba","shark","pirate_ship","car","traffic","trees","chair","phone","table","lamp","tank","smoke","rocks","fish","door","computer","bed","book","dog","cat","sword","shield","bike","bus","flower","bag","umbrella"]
+CAST=["none","girl","man","woman","child","zombie","pirate","police","soldier","monster"]
+HAIR=["round","short","spiky","bald","long","bob","ponytail","braid","curly","bun","side","mohawk","wavy","afro","fade","bangs"]
+COLORS=["brown","black","blonde","red","green","blue","white","purple","pink"]
 def has(t,*words): return any(w in t for w in words)
 def base_scene(t):
-    env="room"; move="talk"; mood="happy"; weather="none"
-    for k,words in [("beach",("ساحل","دریا")),("mars",("مریخ","فضا")),("forest",("جنگل",)),("city",("شهر","خیابان")),("lab",("آزمایشگاه","استودیو")),("desert",("بیابان","غرب وحشی"))]:
+    env="room"; move="idle"; mood="happy"; weather="none"
+    for k,words in [("underwater",("زیر آب","داخل آب","درون آب","غواص","کپسول غواصی")),("ocean",("قایق","پارو","دزدان دریایی","وسط دریا","روی آب","کشتی")),("beach",("ساحل",)),("battlefield",("میدان جنگ","نبرد زمینی","جنگ است","جنگ هست")),("mars",("مریخ","فضا")),("forest",("جنگل",)),("car_interior",("داخل ماشین","داخل خودرو")),("city",("شهر","خیابان")),("road",("جاده",)),("school",("مدرسه","کلاس")),("hospital",("بیمارستان",)),("mountain",("کوه",)),("park",("پارک",)),("lab",("آزمایشگاه","استودیو")),("desert",("بیابان","غرب وحشی")),("beach",("دریا",))]:
         if has(t,*words): env=k; break
-    for k,words in [("run",("دوید","می‌دود","میدود")),("walk",("قدم","راه رفت","راه می")),("jump",("پرید","پرش")),("sit",("نشست","نشسته")),("fall",("افتاد","سقوط")),("point",("اشاره",)),("idle",("ایستاد","ایستاده"))]:
+    for k,words in [("row",("پارو",)),("enter_car",("سوار ماشین","سوار خودرو","سوار یه ماشین")),("exit_car",("پیاده می","پیاده شد")),("drive",("رانندگی","پشت فرمان")),("fight",("می‌جنگ","میجنگ","مبارزه","درگیر")),("run",("فرار","دوید","می‌دود","میدود","تعقیب")),("phone",("گوشی","موبایل","تلفن")),("dive",("غواص",)),("swim",("شنا",)),("walk",("قدم","راه رفت","راه می")),("jump",("پرید","پرش")),("sit",("نشست","نشسته","صندلی")),("fall",("افتاد","سقوط")),("hug",("بغل","آغوش")),("cry",("گریه",)),("dance",("رقص",)),("wave",("دست تکان",)),("point",("اشاره",)),("look",("نگاه",)),("talk",("صحبت","حرف","گفت","می‌گوید"))]:
         if has(t,*words): move=k; break
-    for k,words in [("scared",("ترس","وحشت")),("sad",("گریه","غم","ناراحت")),("angry",("عصبانی","خشم"))]:
+    for k,words in [("scared",("ترس","وحشت","فرار")),("sad",("گریه","غم","ناراحت")),("angry",("عصبانی","خشم","مبارزه","میجنگ"))]:
         if has(t,*words): mood=k; break
     for k,words in [("rain",("باران","بارون")),("snow",("برف",)),("fog",("مه‌آلود","مه آلود")),("fire",("آتش","سوخت"))]:
         if has(t,*words): weather=k; break
-    return dict(text=t,env=env,move=move,mood=mood,weather=weather,camera="zoom",seconds=max(4,min(20,2+len(t.split())//2)),second=has(t,"خانم","خبرنگار","دو نفر","دوستش","دختر"),night=has(t,"شب","تاریک"),glasses=not has(t,"بدون عینک"),hair=-14450610 if has(t,"موی سبز","موهای سبز") else -11980505,shirt=-1212357,captions=True)
+    props=[]
+    for k,words in [("boat",("قایق",)),("oar",("پارو",)),("scuba",("غواص","کپسول")),("shark",("کوسه",)),("pirate_ship",("دزد دریایی","دزدان دریایی","کشتی")),("traffic",("پر از ماشین","ماشین زیاد","خیابان شلوغ","ترافیک")),("car",("ماشین","خودرو")),("trees",("درخت","جنگل")),("chair",("صندلی",)),("phone",("گوشی","موبایل","تلفن")),("table",("میز",)),("lamp",("چراغ",)),("tank",("تانک",)),("smoke",("دود",)),("rocks",("سنگ",)),("fish",("ماهی",)),("door",("در را","درب")),("computer",("کامپیوتر","رایانه")),("bed",("تخت",)),("book",("کتاب",)),("dog",("سگ",)),("cat",("گربه",)),("sword",("شمشیر",)),("shield",("سپر",)),("bike",("دوچرخه",)),("bus",("اتوبوس",)),("flower",("گل رز","دسته گل")),("bag",("کیف",)),("umbrella",("چتر",))]:
+        if has(t,*words): props.append(k)
+    cast="none"
+    for k,words in [("zombie",("زامبی",)),("pirate",("دزد دریایی","دزدان دریایی")),("girl",("دختر",)),("police",("پلیس",)),("soldier",("سرباز",)),("monster",("هیولا",)),("child",("کودک","بچه")),("woman",("خانم","زن","خبرنگار")),("man",("مرد","دوستش","دو نفر"))]:
+        if has(t,*words): cast=k;break
+    hair="blonde" if has(t,"طلایی","بلوند","موطلایی") else "black" if has(t,"مشکی") else "brown"
+    style="long" if has(t,"موهای بلند","موی بلند","مو بلند") or cast in ("girl","woman") else "short"
+    return dict(text=t,env=env,move=move,mood=mood,weather=weather,camera="tracking" if move in ("run","drive","swim","dive","row") else "fixed",seconds=max(4,min(20,3+len(t.split())//2)),second=cast!="none",cast=cast,cast_count=3 if cast=="zombie" else 2 if cast=="pirate" else 1,cast_hair=hair,cast_style=style,cast_eyes="blue" if has(t,"چشم آبی","چشمش آبی","چشم‌هاش آبی") else "brown",cast_heels=has(t,"پاشنه","پاشته"),props=props,night=has(t,"شب","تاریک"),captions=False)
 def rules(story):
     return [base_scene(t.strip()[:500]) for t in re.split(r"[\n.!؟?؛]+",story) if t.strip()][:20] or [base_scene(story[:500])]
 def validate(s):
     if not isinstance(s,dict) or not isinstance(s.get("text"),str) or not s["text"].strip(): raise ValueError("Invalid scene")
     out=base_scene(s["text"].strip()[:500])
-    for key,vals in [("env",ENV),("move",MOVE),("mood",MOOD),("weather",WEATHER),("camera",CAMERA)]:
+    for key,vals in [("env",ENV),("move",MOVE),("mood",MOOD),("weather",WEATHER),("camera",CAMERA),("cast",CAST),("cast_hair",COLORS),("cast_style",HAIR),("cast_eyes",COLORS)]:
         if s.get(key) in vals: out[key]=s[key]
     if type(s.get("seconds")) is int: out["seconds"]=max(2,min(30,s["seconds"]))
-    for key in ["second","night","glasses","captions"]:
+    for key in ["second","night","cast_heels"]:
         if type(s.get(key)) is bool: out[key]=s[key]
-    for key in ["hair","shirt"]:
-        if type(s.get(key)) is int and -16777216<=s[key]<=-1: out[key]=s[key]
+    if isinstance(s.get("props"),list):out["props"]=list(dict.fromkeys(out["props"]+[p for p in s["props"] if isinstance(p,str) and p in PROPS]))[:12]
+    if type(s.get("cast_count")) is int:out["cast_count"]=max(1,min(4,s["cast_count"]))
+    out["second"]=out["cast"]!="none" or out["second"]
     return out
 def storyboard_schema():
     fields={"text":{"type":"string","minLength":1,"maxLength":500},"seconds":{"type":"integer","minimum":2,"maximum":30},"second":{"type":"boolean"},"night":{"type":"boolean"}}
     for name,values in (("env",ENV),("move",MOVE),("mood",MOOD),("weather",WEATHER),("camera",CAMERA)):
         fields[name]={"type":"string","enum":values}
+    fields.update({"props":{"type":"array","maxItems":10,"items":{"type":"string","enum":PROPS}},"cast":{"type":"string","enum":CAST},"cast_count":{"type":"integer","minimum":1,"maximum":4},"cast_hair":{"type":"string","enum":COLORS},"cast_style":{"type":"string","enum":HAIR},"cast_eyes":{"type":"string","enum":COLORS},"cast_heels":{"type":"boolean"}})
     return {"type":"object","properties":{"scenes":{"type":"array","minItems":1,"maxItems":8,"items":{"type":"object","properties":fields,"required":list(fields),"additionalProperties":False}}},"required":["scenes"],"additionalProperties":False}
 def parse_storyboard(raw):
     if not isinstance(raw,dict) or not raw.get("done"):raise ValueError("incomplete Ollama response")
@@ -58,13 +72,13 @@ def parse_storyboard(raw):
     if not isinstance(arr,list) or not 1<=len(arr)<=8:raise ValueError("invalid storyboard length")
     return [validate(s) for s in arr]
 def ollama(story):
-    prompt=("Split the Persian story into 1 to 8 short visual scenes. Preserve meaning, write text in Persian. "
-            "Choose env, move, mood, weather and camera from the schema. second means a second character; night means nighttime. "
+    prompt=("Split the Persian story into 1 to 4 distinct visual scenes, one for a single action. Preserve explicit objects, actor actions, appearance and setting. Write text in Persian; do not invent weather, people or actions. "
+            "Use props and cast fields to represent objects and secondary characters; the main character is fixed by the app. Choose supported enum values only. "
             "Return only the JSON storyboard. Story:\n"+story)
-    payload=json.dumps(dict(model=MODEL,prompt=prompt,format=storyboard_schema(),stream=False,keep_alive=0,options=dict(num_ctx=4096,num_predict=1200,temperature=0,num_thread=AI_THREADS))).encode()
+    payload=json.dumps(dict(model=MODEL,prompt=prompt,format=storyboard_schema(),stream=False,keep_alive=0,options=dict(num_ctx=4096,num_predict=1600,temperature=0,num_thread=AI_THREADS))).encode()
     req=urllib.request.Request("http://127.0.0.1:11434/api/generate",data=payload,headers={"Content-Type":"application/json"})
     try:
-        with urllib.request.urlopen(req,timeout=160) as resp: raw=json.loads(resp.read(262144))
+        with urllib.request.urlopen(req,timeout=200) as resp: raw=json.loads(resp.read(262144))
     except urllib.error.HTTPError as exc:
         # Journal diagnostic from the local service, not user prompt or credentials.
         detail=exc.read(2048).decode("utf-8","replace")
@@ -73,10 +87,22 @@ def ollama(story):
         detail=re.sub(r"[\r\n\x00-\x1f]"," ",detail)[:250]
         print("OLLAMA_HTTP_ERROR",exc.code,detail,file=sys.stderr,flush=True)
         raise RuntimeError("Ollama HTTP "+str(exc.code)) from exc
-    return parse_storyboard(raw)
+    planned=parse_storyboard(raw)
+    source=rules(story)
+    if len(source)==1:
+        explicit=source[0]
+        if len(planned)>1: planned=planned[:1]
+        p=planned[0];p["text"]=explicit["text"];p["weather"]=explicit["weather"];p["night"]=explicit["night"]
+        if explicit["env"]!="room":p["env"]=explicit["env"]
+        if explicit["move"]!="idle":p["move"]=explicit["move"]
+        p["props"]=list(dict.fromkeys(explicit["props"]+p["props"]))[:12]
+        if explicit["cast"]!="none":
+            for k in ("cast","cast_count","cast_hair","cast_style","cast_eyes","cast_heels","second"):p[k]=explicit[k]
+    return planned
 def neural_speak(text,voice,mood):
-    name="mana" if voice=="female" else "amir"
+    name="mana" if voice in ("female","female_soft","female_fast") else "amir"
     scale={"normal":1.0,"sad":1.2,"angry":0.92,"excited":0.85}.get(mood,1.0) if isinstance(mood,str) else 1.0
+    scale*= {"male_deep":1.12,"male_fast":0.86,"female_soft":1.10,"female_fast":0.87}.get(voice,1.0) if isinstance(voice,str) else 1.0
     program="""import sys,io,wave
 try:
     from piper import PiperVoice,SynthesisConfig
@@ -98,7 +124,7 @@ def speak(text,voice,mood):
     return basic_speak(text,voice,mood)
 def basic_speak(text,voice,mood):
     if not shutil.which("espeak-ng"): raise RuntimeError("Speech engine unavailable")
-    variant="fa+f3" if voice=="female" else "fa+m3"
+    variant={"female":"fa+f3","female_soft":"fa+f2","female_fast":"fa+f4","male_deep":"fa+m2","male_fast":"fa+m4"}.get(voice,"fa+m3") if isinstance(voice,str) else "fa+m3"
     if not isinstance(mood,str): mood="normal"
     speed,pitch={"normal":(145,50),"sad":(120,36),"angry":(170,62),"excited":(165,68)}.get(mood,(145,50))
     p=subprocess.run(["espeak-ng","-v",variant,"-s",str(speed),"-p",str(pitch),"--stdout","--stdin"],input=text.encode(),stdout=subprocess.PIPE,stderr=subprocess.PIPE,timeout=20,check=True)
@@ -122,7 +148,7 @@ def stats():
             if line.startswith(("MemTotal:","MemAvailable:")): k,v=line.split(":",1);mem[k]=int(v.split()[0])//1024
     except OSError: pass
     disk=shutil.disk_usage("/")
-    return dict(status="ok",version="0.3.1",processing_busy=not _lock_idle(),ai_enabled=USE_AI,model=MODEL if USE_AI else None,voice_engine="piper (Amir / Mana)" if VOICE_READY.is_file() else ("espeak-ng" if shutil.which("espeak-ng") else None),ffmpeg=bool(shutil.which("ffmpeg")),ram_mb=mem,cpu=os.cpu_count(),disk_free_gb=round(disk.free/1024**3,1),load=round(os.getloadavg()[0],2))
+    return dict(status="ok",version="0.4.0",processing_busy=not _lock_idle(),ai_enabled=USE_AI,model=MODEL if USE_AI else None,voice_engine="piper (Amir / Mana)" if VOICE_READY.is_file() else ("espeak-ng" if shutil.which("espeak-ng") else None),ffmpeg=bool(shutil.which("ffmpeg")),ram_mb=mem,cpu=os.cpu_count(),disk_free_gb=round(disk.free/1024**3,1),load=round(os.getloadavg()[0],2))
 class Handler(http.server.BaseHTTPRequestHandler):
     server_version="DeltaStudio"
     sys_version=""
@@ -211,6 +237,8 @@ if __name__=="__main__":
         assert validate({"text":"سلام","seconds":999})["seconds"]==30
         assert parse_storyboard({"done":True,"response":json.dumps({"scenes":[{"text":"سلام","env":"city","move":"walk"}]})})[0]["env"]=="city"
         assert storyboard_schema()["properties"]["scenes"]["items"]["properties"]["move"]["enum"]==MOVE
+        for text,env,move,prop,cast in [("داخل آب با کپسول غواصی با کوسه میجنگه","underwater","fight","shark","none"),("در خیابان پر از ماشین از دست زامبی فرار میکنه","city","run","traffic","zombie"),("روی قایق پارو میزنه","ocean","row","boat","none"),("با دختر موهای بلند طلایی چشمش آبی سوار ماشین میشه","room","enter_car","car","girl")]:
+            x=base_scene(text);assert (x["env"],x["move"],x["cast"])==(env,move,cast) and prop in x["props"] and not x["captions"],x
         assert basic_speak("سلام","female","normal").startswith(b"RIFF")
         print("Planner and WAV smoke tests OK");sys.exit(0)
     if len(KEY)<32:sys.exit("Set DELTA_TOKEN to a strong random secret")
