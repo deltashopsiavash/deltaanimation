@@ -31,8 +31,13 @@ final class StudioAudio {
   double low=0;
   for(int i=0;i<size;i++){double t=i/(double)RATE,noise=rng.nextDouble()*2-1;low=.94*low+.06*noise;double effect=0;
    switch(fx){case "rain":effect=noise*950+low*1800;break;case "waves":effect=low*6500*(.4+.6*Math.pow(Math.sin(t*.9),2));break;case "wind":effect=low*4500*(.5+.5*Math.sin(t*1.7));break;case "fire":effect=low*2200+(rng.nextInt(160)==0?noise*5000:0);break;case "steps":double phase=t%(s.move.equals("run")?.30:.48);effect=Math.exp(-phase*34)*(Math.sin(t*2*Math.PI*95)*1800+noise*1600);break;case "music":double fade=Math.min(1,Math.min(t*2,(s.seconds-t)*2));effect=fade*(Math.sin(t*2*Math.PI*220)+.45*Math.sin(t*2*Math.PI*330)+.25*Math.sin(t*2*Math.PI*440))*380;break;default:break;}
-   int spoken=i<speech.length?speech[i]:0;int frame=Math.min(s.mouth.length-1,(int)(i*30L/RATE));s.mouth[frame]=Math.max(s.mouth[frame],Math.min(1,Math.abs(spoken)/12000f));out[i]=(short)Math.max(-32768,Math.min(32767,spoken*.84+effect));
+   int spoken=i<speech.length?speech[i]:0;int frame=Math.min(s.mouth.length-1,(int)(i*30L/RATE));s.mouth[frame]=Math.max(s.mouth[frame],Math.min(1,Math.abs(spoken)/12000f));out[i]=(short)Math.max(-32768,Math.min(32767,spoken*(s.voiceVolume/100.0)+effect*(s.fxVolume/50.0)));
   }return out;
+ }
+ static void writeEffectPreview(Scene scene,File target)throws Exception{
+  Scene s=Scene.read(scene.json());s.seconds=4;short[] pcm=mix(s,new short[0]);ByteBuffer bytes=ByteBuffer.allocate(44+pcm.length*2).order(ByteOrder.LITTLE_ENDIAN);
+  bytes.putInt(0x46464952).putInt(36+pcm.length*2).putInt(0x45564157).putInt(0x20746d66).putInt(16).putShort((short)1).putShort((short)1).putInt(RATE).putInt(RATE*2).putShort((short)2).putShort((short)16).putInt(0x61746164).putInt(pcm.length*2);for(short sample:pcm)bytes.putShort(sample);
+  try(FileOutputStream out=new FileOutputStream(target)){out.write(bytes.array());}
  }
  static void prepare(List<Scene> scenes,String base,String token,File target,IntConsumer progress)throws Exception{
   MediaCodec encoder=MediaCodec.createEncoderByType("audio/mp4a-latm");MediaMuxer mux=null;boolean started=false,muxStarted=false;int track=-1;
@@ -42,7 +47,7 @@ final class StudioAudio {
    MediaCodec.BufferInfo info=new MediaCodec.BufferInfo();long samples=0;int index=0,position=0;short[] pcm=null;boolean sentEnd=false,done=false;long last=SystemClock.elapsedRealtime();
    while(!done){
     if(!sentEnd&&pcm==null&&index<scenes.size()){
-     Scene s=scenes.get(index);short[] speech=new short[0];if(s.narration&&!s.text.trim().isEmpty()){speech=readWav(StudioApi.speech(base,token,s.text,s.voice,s.voiceMood));s.seconds=Math.max(s.seconds,(speech.length+RATE-1)/RATE);}
+     Scene s=scenes.get(index);short[] speech=new short[0];if(s.narration&&!s.speech().trim().isEmpty()){speech=readWav(StudioApi.speech(base,token,s.speech(),s.voice,s.voiceMood));s.seconds=Math.max(s.seconds,(speech.length+RATE-1)/RATE);}
      pcm=mix(s,speech);position=0;index++;progress.accept(index*20/scenes.size());last=SystemClock.elapsedRealtime();
     }
     if(!sentEnd){int in=encoder.dequeueInputBuffer(10000);if(in>=0){ByteBuffer buffer=encoder.getInputBuffer(in);if(buffer==null)throw new IOException("AAC input missing");buffer.clear();buffer.order(ByteOrder.LITTLE_ENDIAN);if(pcm==null){encoder.queueInputBuffer(in,0,0,samples*1000000/RATE,MediaCodec.BUFFER_FLAG_END_OF_STREAM);sentEnd=true;}else{int n=Math.min(buffer.remaining()/2,pcm.length-position);if(n<=0)throw new IOException("AAC input capacity");for(int k=0;k<n;k++)buffer.putShort(pcm[position+k]);encoder.queueInputBuffer(in,0,n*2,samples*1000000/RATE,0);samples+=n;position+=n;if(position==pcm.length)pcm=null;}last=SystemClock.elapsedRealtime();}}
