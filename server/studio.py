@@ -11,6 +11,11 @@ PORT=int(os.environ.get("DELTA_PORT","18765"))
 LOCK=threading.BoundedSemaphore(1)
 WAITERS=threading.BoundedSemaphore(3)
 QUEUE_WAIT=15
+JOBS={}
+JOBS_LOCK=threading.Lock()
+JOB_TTL=1800
+JOB_MAX=24
+JOB_ACTIVE_MAX=3
 ROOT=Path(__file__).resolve().parent
 LIMIT=32768
 VOICE_DIR=Path("/opt/delta-animation/voices")
@@ -199,7 +204,52 @@ def stats():
             if line.startswith(("MemTotal:","MemAvailable:")): k,v=line.split(":",1);mem[k]=int(v.split()[0])//1024
     except OSError: pass
     disk=shutil.disk_usage("/")
-    return dict(status="ok",version="0.4.0",processing_busy=not _lock_idle(),ai_enabled=USE_AI,model=MODEL if USE_AI else None,voice_engine="piper (Amir / Mana)" if VOICE_READY.is_file() else ("espeak-ng" if shutil.which("espeak-ng") else None),ffmpeg=bool(shutil.which("ffmpeg")),ram_mb=mem,cpu=os.cpu_count(),disk_free_gb=round(disk.free/1024**3,1),load=round(os.getloadavg()[0],2))
+    return dict(status="ok",version="0.4.1",async_plan=True,processing_busy=not _lock_idle(),ai_enabled=USE_AI,model=MODEL if USE_AI else None,voice_engine="piper (Amir / Mana)" if VOICE_READY.is_file() else ("espeak-ng" if shutil.which("espeak-ng") else None),ffmpeg=bool(shutil.which("ffmpeg")),ram_mb=mem,cpu=os.cpu_count(),disk_free_gb=round(disk.free/1024**3,1),load=round(os.getloadavg()[0],2))
+def plan_result(t,engine):
+    if USE_AI and engine!="rules":
+        try:return {"engine":"ollama","scenes":ollama(t)}
+        except Exception as exc:
+            print("AI_FALLBACK",type(exc).__name__,file=sys.stderr,flush=True)
+            return {"engine":"rules","warning":"Local AI unavailable or invalid response","diagnostic":type(exc).__name__,"scenes":rules(t)}
+    return {"engine":"rules","scenes":rules(t)}
+def prune_jobs():
+    now=time.monotonic()
+    for key in list(JOBS):
+        if JOBS[key]["state"] in ("done","failed") and now-JOBS[key]["updated"]>JOB_TTL:del JOBS[key]
+def job_view(job):
+    return {k:v for k,v in job.items() if k not in ("story","engine","updated")}
+def job_worker(key,t,engine):
+    acquired=False
+    try:
+        if USE_AI and engine!="rules":
+            acquired=LOCK.acquire(timeout=450)
+            if not acquired:raise RuntimeError("queue timeout")
+        with JOBS_LOCK:JOBS[key].update(state="running",updated=time.monotonic())
+        result=plan_result(t,engine)
+        with JOBS_LOCK:JOBS[key].update(state="done",result=result,updated=time.monotonic())
+    except Exception as exc:
+        print("PLAN_JOB_FAILED",type(exc).__name__,file=sys.stderr,flush=True)
+        with JOBS_LOCK:JOBS[key].update(state="failed",error="Planning failed",updated=time.monotonic())
+    finally:
+        if acquired:LOCK.release()
+def submit_job(key,t,engine):
+    with JOBS_LOCK:
+        prune_jobs()
+        if key in JOBS:
+            job=JOBS[key]
+            if job["story"]!=t or job["engine"]!=engine:return 409,{"error":"Request id already used"}
+            return 200,job_view(job)
+        if sum(j["state"] in ("queued","running") for j in JOBS.values())>=JOB_ACTIVE_MAX:return 429,{"error":"Server queue full","retry_after":5}
+        if len(JOBS)>=JOB_MAX:
+            completed=[k for k,j in JOBS.items() if j["state"] in ("done","failed")]
+            if not completed:return 429,{"error":"Server queue full","retry_after":5}
+            del JOBS[min(completed,key=lambda k:JOBS[k]["updated"])]
+        job={"id":key,"story":t,"engine":engine,"state":"queued","updated":time.monotonic()}
+        JOBS[key]=job
+        try:threading.Thread(target=job_worker,args=(key,t,engine),daemon=True).start()
+        except Exception:
+            del JOBS[key];return 503,{"error":"Unable to start job"}
+        return 200,job_view(job)
 class Handler(http.server.BaseHTTPRequestHandler):
     server_version="DeltaStudio"
     sys_version=""
@@ -211,7 +261,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.send_response(status);self.send_header("Content-Type",mime);self.send_header("Content-Length",str(len(data)));self.send_header("Cache-Control","no-store");self.send_header("X-Content-Type-Options","nosniff");self.send_header("X-Frame-Options","DENY");self.send_header("Referrer-Policy","no-referrer")
         if auth:self.send_header("WWW-Authenticate",'Basic realm="Delta Studio", charset="UTF-8"')
         if status==429:self.send_header("Retry-After","5")
-        self.end_headers();self.wfile.write(data)
+        try:
+            self.end_headers();self.wfile.write(data)
+        except (BrokenPipeError,ConnectionResetError,TimeoutError):pass
     def authenticated(self):
         a=self.headers.get("Authorization","")
         if a.startswith("Bearer "): return hmac.compare_digest(a[7:].encode(),KEY.encode())
@@ -228,20 +280,29 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if not self.guard():return
         if path=="/":self.send(200,(ROOT/"dashboard.html").read_bytes(),"text/html; charset=utf-8")
         elif path=="/api/status":self.send(200,stats())
+        elif re.fullmatch(r"/api/jobs/[0-9a-f-]{36}",path):
+            with JOBS_LOCK:
+                prune_jobs();job=JOBS.get(path.rsplit("/",1)[1]);result=job_view(job) if job else None
+            self.send(200,result) if result is not None else self.send(404,{"error":"Job not found"})
         else:self.send(404,{"error":"Not found"})
     def do_POST(self):
         path=urlsplit(self.path).path
         if not self.guard():return
-        if path not in ("/api/plan","/api/tts"):self.send(404,{"error":"Not found"});return
+        if path not in ("/api/plan","/api/tts","/api/jobs"):self.send(404,{"error":"Not found"});return
         if self.headers.get_content_type()!="application/json":self.send(415,{"error":"JSON required"});return
         try:
             n=int(self.headers.get("Content-Length","0"))
             if not 0<n<=LIMIT: self.send(413,{"error":"Invalid request size"});return
             body=json.loads(self.rfile.read(n))
             if not isinstance(body,dict):raise ValueError()
-            t=body.get("story" if path=="/api/plan" else "text","")
+            t=body.get("story" if path in ("/api/plan","/api/jobs") else "text","")
             if not isinstance(t,str) or not t.strip() or len(t)>3000:raise ValueError()
         except (ValueError,TypeError,UnicodeError):self.send(400,{"error":"Text must contain 1–3000 characters"});return
+        if path=="/api/jobs":
+            key=body.get("id","");engine=body.get("engine","auto")
+            if not isinstance(key,str) or not re.fullmatch(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}",key) or engine not in ("auto","rules"):
+                self.send(400,{"error":"Invalid job id or engine"});return
+            code,result=submit_job(key,t,engine);self.send(code,result);return
         # Local rule planning is lightweight and never competes for the inference lock.
         if path=="/api/plan" and (not USE_AI or body.get("engine")=="rules"):
             self.send(200,{"engine":"rules","scenes":rules(t)});return
