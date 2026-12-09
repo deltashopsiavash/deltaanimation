@@ -20,13 +20,13 @@ public class MainActivity extends Activity {
  void save(){try{JSONArray a=new JSONArray();for(Scene s:scenes)a.put(s.json());getPreferences(0).edit().putString("scenes",a.toString()).putString("story",story==null?"":story.getText().toString()).apply();}catch(Exception e){toast(e.getMessage());}}
  GradientDrawable rounded(int c){GradientDrawable d=new GradientDrawable();d.setColor(c);d.setCornerRadius(dp(12));return d;}
  TextView text(String t,int size){TextView v=new TextView(this);v.setText(t);v.setTextColor(white);v.setTextSize(size);v.setGravity(Gravity.RIGHT);return v;}
- void title(LinearLayout p,String t){TextView v=text(t,18);v.setTypeface(null,1);v.setPadding(0,dp(14),0,dp(6));p.addView(v);}
+ void title(LinearLayout p,String t){TextView v=text(t,18);v.setTypeface(null,Typeface.BOLD);v.setPadding(0,dp(14),0,dp(6));p.addView(v);}
  Button button(LinearLayout p,String s,Runnable action){Button b=new Button(this);b.setText(s);b.setTextColor(bg);b.setAllCaps(false);b.setBackgroundTintList(ColorStateList.valueOf(mint));b.setOnClickListener(v->action.run());p.addView(b,new LinearLayout.LayoutParams(-1,dp(48)));return b;}
- LinearLayout column(){LinearLayout v=new LinearLayout(this);v.setOrientation(1);return v;}
+ LinearLayout column(){LinearLayout v=new LinearLayout(this);v.setOrientation(LinearLayout.VERTICAL);return v;}
  EditText input(String hint,String value){EditText e=new EditText(this);e.setTextColor(white);e.setHintTextColor(0xffa0b0c1);e.setHint(hint);e.setText(value);e.setGravity(Gravity.RIGHT|Gravity.TOP);e.setTextSize(15);e.setBackground(rounded(panel));e.setPadding(dp(12),dp(10),dp(12),dp(10));return e;}
  void build(){
   root=column();root.setBackgroundColor(bg);root.setPadding(dp(14),dp(12),dp(14),dp(8));setContentView(root);root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-  TextView header=text("DELTA ANIMATION STUDIO",21);header.setTextColor(mint);header.setGravity(Gravity.CENTER);header.setTypeface(null,1);root.addView(header);
+  TextView header=text("DELTA ANIMATION STUDIO",21);header.setTextColor(mint);header.setGravity(Gravity.CENTER);header.setTypeface(null,Typeface.BOLD);root.addView(header);
   TextView sub=text("استودیو ساخت انیمیشن | نسخه آزمایشی ۰.۱",13);sub.setGravity(Gravity.CENTER);root.addView(sub);
   ScrollView scroll=new ScrollView(this);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));body=column();scroll.addView(body);
   title(body,"۱. داستان فارسی");
