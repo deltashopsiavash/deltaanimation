@@ -15,6 +15,7 @@ print("VOICE_WAV_OK")
 plan=json.loads(call("/api/plan",{"story":"یک پسر در خیابان بارانی راه می‌رود. سپس کنار ساحل می‌دود.","engine":"auto"}))
 print("PLANNER_ENGINE:",plan.get("engine"),"SCENES:",len(plan.get("scenes",[])))
 if plan.get("engine")!="ollama" or not plan.get("scenes"):
-    print("AI_TEST_FAILED: rule-based fallback; API and voice remain available.")
+    print("AI_TEST_FAILED:",plan.get("diagnostic","unknown"),"— rule-based fallback; API and voice remain available.")
+    print("Inspect: journalctl -u delta-animation -n 40 --no-pager")
     sys.exit(2)
 print("AI_TEST_OK")
