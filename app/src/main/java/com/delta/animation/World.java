@@ -119,15 +119,15 @@ final class World {
   boolean ocean=s.env.equals("ocean")||s.hasProp("boat"),under=s.env.equals("underwater"),car=s.hasProp("car")||s.move.equals("enter_car")||s.move.equals("exit_car")||s.move.equals("drive");
   float x=s.second?118:180,y=475;
   if(s.move.equals("walk")||s.move.equals("run"))x=65+u*(s.second?195:230);
-  if(s.move.equals("phone")||s.move.equals("sit"))x=180;
+  if(s.move.equals("phone")||s.move.equals("sit"))x=180;if(s.move.equals("hug"))x=155;
   if(ocean&&s.hasProp("boat")){x=180;y=430+(float)Math.sin(t*2)*4;boat(g,c,180,y+18,t,false);}
   if(under){x=130+u*50;y=377+(float)Math.sin(t*2)*10;}
   if(car){car(g,c,244,487,.95f,0xff6389ae,s.move.equals("enter_car")||s.move.equals("exit_car"));if(s.move.equals("enter_car"))x=65+u*135;if(s.move.equals("exit_car"))x=200-u*135;if(s.move.equals("drive")){x=224;y=443;}}
-  if(s.hasProp("shark")){c.save();c.scale(-1,1,260,300);shark(g,c,260,290+(float)Math.sin(t*2)*15,.85f,t);c.restore();}
+  if(s.hasProp("shark")){float sx=270-(s.move.equals("fight")?Math.max(0,(float)Math.sin(t*2))*35:0);c.save();c.scale(-1,1,sx,300);shark(g,c,sx,290+(float)Math.sin(t*2)*15,.85f,t);c.restore();}
   if(s.second||!s.cast.equals("none"))for(int i=0;i<s.castCount;i++){Scene a=secondary(s,i);float sx=s.cast.equals("zombie")?Math.max(24,x-65-i*39):s.cast.equals("pirate")?238+i*28:258-i*30;float sy=s.cast.equals("pirate")?320:475;if(s.move.equals("enter_car")){sx=92+u*133;if(u>.82f)continue;}if(s.move.equals("hug"))sx=x+43;g.actor(c,a,sx,sy,t+i*.37f,false);}
   boolean entering=s.move.equals("enter_car")&&u>.82f,exiting=s.move.equals("exit_car")&&u<.12f;
   if(!entering&&!exiting){c.save();if(under){c.rotate(-65,x,y-86);g.actor(c,s,x,y,t,false);}else g.actor(c,s,x,y,t,false);c.restore();}
-  if(ocean&&s.hasProp("boat")){g.poly(c,0xff8c583b,96,y+7,264,y+7,241,y+31,119,y+31);g.line(c,103,y+10,257,y+10,3,0xffc69160);}
+  if(s.move.equals("drive")&&car){g.round(c,170,403,147,55,10,0x806389ae);g.line(c,174,404,313,404,3,0xff557999);}if(ocean&&s.hasProp("boat")){g.poly(c,0xff8c583b,96,y+7,264,y+7,241,y+31,119,y+31);g.line(c,103,y+10,257,y+10,3,0xffc69160);}
  }
  static float bounded(org.json.JSONObject obj,String key,int fallback){return Math.max(0,Math.min(100,obj.optInt(key,fallback)));}
  static void custom(Stage g,Canvas c,Scene s){
